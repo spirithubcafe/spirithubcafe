@@ -1,10 +1,12 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ShoppingCart, X, Coffee, Star, Loader2, Flame, RotateCw, BarChart3, MapPin, Wheat, ClipboardList } from 'lucide-react';
+import * as RadioGroup from '@radix-ui/react-radio-group';
+import { ShoppingCart, X, Coffee, Star, Loader2, Flame, RotateCw, BarChart3, MapPin, Wheat, ClipboardList, ChevronDown, ChevronLeft, ChevronRight, Minus, Plus, Check } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { 
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from '../ui/dialog';
@@ -36,7 +38,7 @@ export const ProductQuickView: React.FC<ProductQuickViewProps> = ({
   open,
   onOpenChange,
 }) => {
-  const { i18n } = useTranslation();
+  const { i18n, t } = useTranslation();
   const navigate = useNavigate();
   const isArabic = i18n.language === 'ar';
   const { addToCart, openCart } = useCart();
@@ -45,7 +47,10 @@ export const ProductQuickView: React.FC<ProductQuickViewProps> = ({
   const [quantity, setQuantity] = useState(1);
   const [fullProduct, setFullProduct] = useState<ApiProduct | null>(null);
   const [selectedVariantId, setSelectedVariantId] = useState<number | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [hasNoActiveVariants, setHasNoActiveVariants] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [isZooming, setIsZooming] = useState(false);
   const [canReview, setCanReview] = useState<boolean | null>(null);
@@ -68,12 +73,21 @@ export const ProductQuickView: React.FC<ProductQuickViewProps> = ({
   // Fetch full product details when modal opens
   useEffect(() => {
     if (open && product.id) {
+      let cancelled = false;
       setLoading(true);
+      setLoadError(false);
+      setFullProduct(null);
+      setSelectedVariantId(null);
+      setHasNoActiveVariants(false);
       const fetchProduct = async () => {
         try {
           const result = await productService.getById(Number(product.id));
+          if (cancelled) return;
+          if (!result || result.id !== Number(product.id)) {
+            throw new Error('Product details did not match the requested product');
+          }
           const activeVariants = (result.variants ?? []).filter(
-            (variant) => (variant as unknown as { isActive?: boolean }).isActive !== false,
+            (variant) => variant.isActive !== false,
           );
           const sanitized: ApiProduct = {
             ...result,
@@ -81,18 +95,23 @@ export const ProductQuickView: React.FC<ProductQuickViewProps> = ({
           };
 
           setFullProduct(sanitized);
+          setHasNoActiveVariants((result.variants?.length ?? 0) > 0 && activeVariants.length === 0);
           const defaultVariant =
             activeVariants.find((variant) => variant.isDefault) ?? activeVariants[0] ?? null;
           setSelectedVariantId(defaultVariant ? defaultVariant.id : null);
         } catch (error) {
-          console.error('Failed to load product details', error);
+          if (!cancelled) {
+            console.error('Failed to load product details', error);
+            setLoadError(true);
+          }
         } finally {
-          setLoading(false);
+          if (!cancelled) setLoading(false);
         }
       };
       fetchProduct();
+      return () => { cancelled = true; };
     }
-  }, [open, product.id]);
+  }, [open, product.id, loadAttempt]);
 
   useEffect(() => {
     if (!open) {
@@ -145,10 +164,11 @@ export const ProductQuickView: React.FC<ProductQuickViewProps> = ({
     (variant) => variant.id === selectedVariantId
   );
 
-  const isProductActive = (fullProduct as unknown as { isActive?: boolean } | null)?.isActive !== false;
+  const isProductActive = fullProduct?.id === Number(product.id) && fullProduct.isActive !== false;
 
   // Minimal guard: treat variant as out of stock when stockQuantity is 0 or less
   const isVariantOutOfStock = selectedVariant ? (selectedVariant.stockQuantity ?? 0) <= 0 : false;
+  const isInStock = isProductActive && !isVariantOutOfStock && !hasNoActiveVariants;
 
   // Effective stock ceiling for the selected variant
   const variantStock = getVariantStock(selectedVariant);
@@ -236,7 +256,7 @@ export const ProductQuickView: React.FC<ProductQuickViewProps> = ({
 
   const handleAddToCart = () => {
     // Runtime guard: prevent adding an out-of-stock variant
-    if (isVariantOutOfStock || !isProductActive) return;
+    if (!isInStock || currentPrice <= 0) return;
     const variantKey = selectedVariant ? `-${selectedVariant.id}` : '';
     const cartId = `${product.id}${variantKey}`;
     const variantLabel = selectedVariant ? resolveVariantLabel(selectedVariant) : '';
@@ -281,10 +301,47 @@ export const ProductQuickView: React.FC<ProductQuickViewProps> = ({
     onOpenChange(false);
     // Small delay to ensure modal closes before navigation
     setTimeout(() => {
-      window.scrollTo({ top: 0, behavior: 'instant' });
-      navigate(`/products/${product.slug || product.id}`);
+      navigate(`/${currentRegion.code}/products/${product.slug || product.id}`);
     }, 100);
   };
+
+  // Phone layout: collapsible sections, swipeable photo, and the facts list.
+  const [isMobileInfoOpen, setIsMobileInfoOpen] = useState(false);
+  const [isMobileSizeOpen, setIsMobileSizeOpen] = useState(false);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const handlePhotoTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
+    const touch = event.touches[0];
+    touchStartRef.current = touch ? { x: touch.clientX, y: touch.clientY } : null;
+  };
+  const handlePhotoTouchEnd = (event: React.TouchEvent<HTMLDivElement>) => {
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+    const touch = event.changedTouches[0];
+    if (!start || !touch || images.length < 2) return;
+    const dx = touch.clientX - start.x;
+    if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(touch.clientY - start.y)) return;
+    const forward = dx < 0 ? !isArabic : isArabic;
+    setCurrentImageIndex((index) => (index + (forward ? 1 : images.length - 1)) % images.length);
+  };
+
+  const mobileNotes = fullProduct
+    ? (isArabic
+        ? (fullProduct.tastingNotesAr || fullProduct.notesAr || fullProduct.tastingNotes || fullProduct.notes)
+        : (fullProduct.tastingNotes || fullProduct.notes || fullProduct.tastingNotesAr || fullProduct.notesAr))
+    : product.tastingNotes;
+  const mobileFacts: { key: string; label: string; value: string; wide?: boolean }[] = [];
+  if (fullProduct) {
+    const add = (key: string, label: string, value: string | null | undefined, wide = false) => {
+      if (value) mobileFacts.push({ key, label, value: String(value), wide });
+    };
+    add('roast', isArabic ? 'التحميص' : 'Roast', isArabic && fullProduct.roastLevelAr ? fullProduct.roastLevelAr : fullProduct.roastLevel);
+    add('process', isArabic ? 'المعالجة' : 'Process', isArabic && fullProduct.processAr ? fullProduct.processAr : fullProduct.process);
+    add('variety', isArabic ? 'الصنف' : 'Variety', isArabic && fullProduct.varietyAr ? fullProduct.varietyAr : fullProduct.variety);
+    add('altitude', isArabic ? 'الارتفاع' : 'Altitude', fullProduct.altitude ? `${fullProduct.altitude} ${isArabic ? 'م' : 'masl'}` : null);
+    add('farm', isArabic ? 'المزرعة' : 'Farm', isArabic && fullProduct.farmAr ? fullProduct.farmAr : fullProduct.farm);
+    add('uses', isArabic ? 'الاستخدامات' : 'Best for', isArabic && fullProduct.usesAr ? fullProduct.usesAr : fullProduct.uses, true);
+  }
+  const chooseSizeLabel = isArabic ? 'اختر الحجم' : 'Choose size';
 
   const decreaseQuantity = () => {
     setQuantity((prev) => Math.max(1, prev - 1));
@@ -398,38 +455,59 @@ export const ProductQuickView: React.FC<ProductQuickViewProps> = ({
       <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         mobileFullScreen
-        className="sm:w-full sm:max-w-4xl sm:max-h-[94vh] overflow-y-auto p-0 rounded-2xl bg-white shadow-2xl border border-gray-200/80"
+        className="max-sm:h-auto sm:w-full sm:max-w-4xl sm:max-h-[94vh] overflow-hidden p-0 rounded-2xl bg-white shadow-2xl border border-gray-200/80"
+        scrollClassName="max-sm:h-auto max-sm:max-h-[calc(100dvh-2rem)]"
         showCloseButton={false}
+        floatingAction={
+          <button
+            onClick={handleClose}
+            type="button"
+            className="absolute top-3 end-3 z-30 grid size-11 md:top-2 md:end-2 md:size-auto place-items-center rounded-full bg-white/90 shadow-lg backdrop-blur-sm transition-colors hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 md:bg-white md:p-1.5"
+            aria-label={isArabic ? 'إغلاق' : 'Close'}
+          >
+            <X className="h-4 w-4 text-gray-700" />
+          </button>
+        }
       >
           <DialogHeader className="sr-only">
             <DialogTitle>{isArabic ? 'عرض سريع للمنتج' : 'Product Quick View'}</DialogTitle>
+            <DialogDescription>{t('products.quickView.description')}</DialogDescription>
           </DialogHeader>
-          {loading ? (
+          {loading || (!loadError && fullProduct?.id !== Number(product.id)) ? (
             <div className="flex justify-center py-16">
               <Loader2 className="w-10 h-10 animate-spin text-amber-600" />
             </div>
+          ) : loadError ? (
+            <div role="alert" className="flex flex-col items-center gap-4 px-8 py-16 text-center">
+              <p className="text-sm text-stone-700">{t('products.quickView.loadError')}</p>
+              <Button type="button" onClick={() => { setLoading(true); setLoadAttempt((attempt) => attempt + 1); }} className="bg-[#6B4423] text-white hover:bg-[#5a3a1e]">
+                {t('products.quickView.retry')}
+              </Button>
+            </div>
           ) : (
             <div 
-              className="flex flex-col md:grid md:grid-cols-2 gap-0 relative bg-white md:divide-x divide-gray-200"
+              className="flex flex-col md:grid md:grid-cols-2 gap-0 relative overflow-clip md:overflow-visible bg-white md:divide-x divide-gray-200"
               onClick={(e) => e.stopPropagation()}
             >
-            {/* Close Button - Top Corner of Modal */}
-            <button
-              onClick={handleClose}
-              type="button"
-              className="sticky md:absolute top-2 ltr:right-2 rtl:left-2 bg-white hover:bg-gray-100 rounded-full p-1.5 shadow-lg z-20 transition-colors ltr:ml-auto rtl:mr-auto"
-              aria-label={isArabic ? 'إغلاق' : 'Close'}
-            >
-              <X className="h-4 w-4 text-gray-700" />
-            </button>
+            {/* Phones: blurred copy of the photo behind the glass details panel */}
+            <img
+              src={images[currentImageIndex]}
+              alt=""
+              aria-hidden="true"
+              decoding="async"
+              className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-50 blur-2xl md:hidden"
+            />
+            <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-linear-to-b from-transparent to-gray-50 md:hidden" />
 
             {/* Product Image */}
-            <div className="relative overflow-hidden bg-[#fbf8f3] p-2 md:p-3">
+            <div className="relative overflow-hidden bg-[#fbf8f3] p-0 md:p-3">
               <div 
-                className="relative rounded-xl overflow-hidden cursor-zoom-in h-60 sm:h-72 md:h-auto md:aspect-square w-full"
+                className="relative md:rounded-xl overflow-hidden cursor-zoom-in h-[42vh] md:h-auto md:aspect-square w-full touch-pan-y"
                 onMouseMove={handleMouseMove}
                 onMouseEnter={handleMouseEnter}
                 onMouseLeave={handleMouseLeave}
+                onTouchStart={handlePhotoTouchStart}
+                onTouchEnd={handlePhotoTouchEnd}
               >
                 <img
                   src={images[currentImageIndex]}
@@ -443,11 +521,54 @@ export const ProductQuickView: React.FC<ProductQuickViewProps> = ({
                   } zoom-origin-var`}
                   onError={(event) => handleImageError(event, '/images/products/default-product.webp')}
                 />
+                {images.length > 1 ? (
+                  <>
+                    <div dir="ltr" className="pointer-events-none absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-between px-1.5 md:hidden">
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); setCurrentImageIndex((i) => (i + (isArabic ? 1 : images.length - 1)) % images.length); }}
+                        aria-label={isArabic ? 'الصورة التالية' : 'Previous image'}
+                        className="group pointer-events-auto grid size-11 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600"
+                      >
+                        <span className="grid size-8 place-items-center rounded-full bg-white/65 text-stone-950 shadow-sm backdrop-blur-sm transition-colors group-hover:bg-white/80 motion-reduce:transition-none">
+                          <ChevronLeft className="size-4" />
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); setCurrentImageIndex((i) => (i + (isArabic ? images.length - 1 : 1)) % images.length); }}
+                        aria-label={isArabic ? 'الصورة السابقة' : 'Next image'}
+                        className="group pointer-events-auto grid size-11 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600"
+                      >
+                        <span className="grid size-8 place-items-center rounded-full bg-white/65 text-stone-950 shadow-sm backdrop-blur-sm transition-colors group-hover:bg-white/80 motion-reduce:transition-none">
+                          <ChevronRight className="size-4" />
+                        </span>
+                      </button>
+                    </div>
+                    <div className="absolute inset-x-0 bottom-5 flex justify-center md:hidden">
+                      <div className="relative flex max-w-full items-center overflow-x-auto">
+                        <span aria-hidden="true" className="pointer-events-none absolute inset-x-1 top-1/2 h-5 -translate-y-1/2 rounded-full bg-black/20 backdrop-blur-sm" />
+                        {images.map((_, index) => (
+                          <button
+                            key={index}
+                            type="button"
+                            onClick={handleThumbnailClick(index)}
+                            aria-label={isArabic ? `الصورة ${index + 1}` : `Image ${index + 1}`}
+                            aria-current={currentImageIndex === index}
+                            className="relative grid h-11 w-6 shrink-0 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white"
+                          >
+                            <span className={`h-1 rounded-full shadow-[0_1px_3px_rgba(0,0,0,0.65)] transition-all duration-200 motion-reduce:transition-none ${currentImageIndex === index ? 'w-3 bg-white' : 'w-1 bg-white/75'}`} />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </>
+                ) : null}
               </div>
 
               {/* Thumbnail Gallery */}
               {images.length > 1 && (
-                <div className="bg-white p-2 md:p-3 border-t border-gray-200 -mx-2 -mb-2 mt-2 md:-mx-3 md:-mb-3 md:mt-3">
+                <div className="hidden md:block bg-white p-2 md:p-3 border-t border-gray-200 -mx-2 -mb-2 mt-2 md:-mx-3 md:-mb-3 md:mt-3">
                   <div className="flex flex-wrap gap-1.5 md:gap-2">
                     {images.map((image, index) => (
                       <button
@@ -477,8 +598,183 @@ export const ProductQuickView: React.FC<ProductQuickViewProps> = ({
                 </div>
               )}
             </div>
+            {/* Phones: glass details panel (matches the product page). Info and size collapse; price, quantity and cart stay visible. */}
+            <div className="md:hidden isolate relative z-10 -mt-6 rounded-t-3xl bg-white/60 px-5 pt-5 pb-4 space-y-4 shadow-[0_-6px_24px_rgba(0,0,0,0.08)] ring-1 ring-white/60 backdrop-blur-xl backdrop-saturate-150">
+              <div>
+                <span aria-hidden="true" className="mobile-product-card-pattern pointer-events-none absolute inset-0 -z-10 rounded-t-3xl opacity-75" />
+                <h2 className="text-xl font-bold leading-snug text-stone-900">{product.name}</h2>
+                {mobileNotes ? <p className="mt-1 text-sm text-stone-600">{mobileNotes}</p> : null}
+                <div className="mt-2 flex items-center gap-2 text-xs text-stone-600">
+                  <button
+                    type="button"
+                    onClick={handleOpenReviews}
+                    aria-label={isArabic ? 'إضافة مراجعة' : 'Add review'}
+                    className="-my-2 inline-flex min-h-9 items-center gap-1 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600"
+                  >
+                    <Star aria-hidden="true" className={`size-4 ${averageRating > 0 ? 'fill-current text-yellow-400' : 'text-stone-300'}`} />
+                    <span className="font-semibold text-stone-800">
+                      {averageRating > 0 ? averageRating.toFixed(1) : (isArabic ? 'كن أول من يقيّم' : 'Be the first to review')}
+                    </span>
+                  </button>
+                  <span aria-hidden="true">·</span>
+                  <span className={`font-medium ${isInStock ? 'text-green-700' : 'text-red-700'}`}>
+                    {isInStock ? (isArabic ? 'متوفر في المخزون' : 'In Stock') : (isArabic ? 'غير متوفر' : 'Out of Stock')}
+                  </span>
+                </div>
+              </div>
+
+              {mobileFacts.length > 0 ? (
+                <div className="border-t border-stone-300/60">
+                  <button
+                    type="button"
+                    onClick={() => setIsMobileInfoOpen((value) => !value)}
+                    aria-expanded={isMobileInfoOpen}
+                    aria-controls="qv-mobile-info"
+                    className="flex min-h-12 w-full items-center gap-3 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-600"
+                  >
+                    <span className="text-sm font-semibold text-stone-900">{isArabic ? 'معلومات القهوة' : 'Coffee information'}</span>
+                    <span className="ms-auto min-w-0 truncate text-xs text-stone-500">
+                      {isMobileInfoOpen ? '' : mobileFacts.slice(0, 2).map((fact) => fact.value).join(' · ')}
+                    </span>
+                    <ChevronDown aria-hidden="true" className={`size-4 shrink-0 text-stone-500 transition-transform duration-200 motion-reduce:transition-none ${isMobileInfoOpen ? 'rotate-180' : ''}`} />
+                  </button>
+                  <div
+                    id="qv-mobile-info"
+                    inert={!isMobileInfoOpen}
+                    className={`grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none ${isMobileInfoOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}
+                  >
+                    <div className="overflow-hidden">
+                      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 pb-3">
+                        {mobileFacts.map((fact) => (
+                          <div key={fact.key} className={`min-w-0 ${fact.wide ? 'col-span-2' : ''}`}>
+                            <dt className="text-[11px] font-medium uppercase tracking-wide text-stone-500">{fact.label}</dt>
+                            <dd className="mt-0.5 text-sm font-semibold leading-snug text-stone-900">{fact.value}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+
+              {fullProduct?.variants && fullProduct.variants.length > 0 ? (
+                <div className="-mt-4 border-t border-stone-300/60">
+                  <button
+                    type="button"
+                    onClick={() => setIsMobileSizeOpen((value) => !value)}
+                    aria-expanded={isMobileSizeOpen}
+                    aria-controls="qv-mobile-size"
+                    className="flex min-h-12 w-full items-center gap-3 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-600"
+                  >
+                    <span className="text-sm font-semibold text-stone-900">{chooseSizeLabel}</span>
+                    {selectedVariant && !isMobileSizeOpen ? (
+                      <span className="ms-auto rounded-lg bg-[#6B4423] px-2.5 py-1 text-xs font-semibold text-white">
+                        {resolveVariantLabel(selectedVariant)}
+                      </span>
+                    ) : null}
+                    <ChevronDown aria-hidden="true" className={`size-4 shrink-0 text-stone-500 transition-transform duration-200 motion-reduce:transition-none ${selectedVariant && !isMobileSizeOpen ? '' : 'ms-auto'} ${isMobileSizeOpen ? 'rotate-180' : ''}`} />
+                  </button>
+                  <div
+                    id="qv-mobile-size"
+                    inert={!isMobileSizeOpen}
+                    className={`grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none ${isMobileSizeOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}
+                  >
+                    <div className="overflow-hidden">
+                      <RadioGroup.Root
+                        aria-label={chooseSizeLabel}
+                        dir={isArabic ? 'rtl' : 'ltr'}
+                        value={selectedVariantId === null ? undefined : String(selectedVariantId)}
+                        onValueChange={(value) => setSelectedVariantId(Number(value))}
+                        className="flex flex-wrap gap-2 p-0.5 pb-3"
+                      >
+                        {fullProduct.variants.map((variant) => {
+                          const isSelected = selectedVariant?.id === variant.id;
+                          const variantOutOfStock = (variant.stockQuantity ?? 0) <= 0;
+                          return (
+                            <RadioGroup.Item
+                              key={variant.id}
+                              value={String(variant.id)}
+                              className={`relative inline-flex h-11 min-w-20 items-center justify-center rounded-full border px-8 text-sm font-semibold transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 ${
+                                isSelected ? 'border-[#6B4423] bg-[#6B4423] text-white shadow-sm' : 'border-stone-300 bg-white/70 text-stone-700 hover:border-stone-400 hover:bg-white'
+                              } ${variantOutOfStock ? 'opacity-50 line-through' : ''}`}
+                            >
+                              <Check aria-hidden="true" className={`absolute start-3 size-3.5 ${isSelected ? '' : 'invisible'}`} />
+                              {resolveVariantLabel(variant)}
+                            </RadioGroup.Item>
+                          );
+                        })}
+                      </RadioGroup.Root>
+                      {isUfoDripProduct(fullProduct) || isCapsuleProduct(fullProduct) ? (
+                        <p className="pb-3 text-xs text-stone-500">
+                          {isUfoDripProduct(fullProduct)
+                            ? (isArabic ? '7 أكياس تقطير فردية · علب قابلة لإعادة التدوير' : '7 single-serve drip filters · 100% recyclable boxes')
+                            : (isArabic ? '10 كبسولات قهوة · ألمنيوم قابل لإعادة التدوير' : '10 coffee capsules · 100% recyclable aluminium')}
+                        </p>
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+
+              <div className="-mt-4 flex items-end justify-between gap-3 border-t border-stone-300/60 pt-4">
+                <div className="min-w-0">
+                  {selectedVariant?.discountPrice && selectedVariant.discountPrice > 0 && selectedVariant.discountPrice < selectedVariant.price ? (
+                    <span className="block text-xs text-stone-500 line-through">{renderPrice(selectedVariant.price * quantity)}</span>
+                  ) : null}
+                  <span className="block text-2xl font-bold leading-tight text-stone-900">
+                    {currentPrice > 0 ? renderPrice(currentPrice * quantity) : (isArabic ? 'قريباً' : 'Soon')}
+                  </span>
+                </div>
+                <div role="group" aria-label={isArabic ? 'الكمية' : 'Quantity'} className="flex h-11 shrink-0 items-center rounded-xl border border-stone-300 bg-white/70">
+                  <button
+                    type="button"
+                    onClick={decreaseQuantity}
+                    disabled={quantity <= 1}
+                    aria-label={isArabic ? 'تقليل الكمية' : 'Decrease quantity'}
+                    className="grid size-11 place-items-center rounded-s-xl text-stone-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-600 disabled:text-stone-300"
+                  >
+                    <Minus aria-hidden="true" className="size-4" />
+                  </button>
+                  <span aria-live="polite" className="w-7 text-center text-base font-semibold tabular-nums text-stone-900">{quantity}</span>
+                  <button
+                    type="button"
+                    onClick={increaseQuantity}
+                    disabled={quantity >= maxQty}
+                    aria-label={isArabic ? 'زيادة الكمية' : 'Increase quantity'}
+                    className="grid size-11 place-items-center rounded-e-xl text-stone-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-600 disabled:text-stone-300"
+                  >
+                    <Plus aria-hidden="true" className="size-4" />
+                  </button>
+                </div>
+              </div>
+
+              <Button
+                type="button"
+                onClick={handleAddToCart}
+                disabled={currentPrice <= 0 || !isInStock}
+                className="h-12 w-full gap-2 rounded-xl bg-[#6B4423] text-base font-semibold text-white hover:bg-[#5a3a1e]"
+              >
+                <ShoppingCart aria-hidden="true" className="size-5" />
+                {!isInStock ? (isArabic ? 'غير متوفر' : 'Out of Stock') : (isArabic ? 'إضافة للسلة' : 'Add to Cart')}
+              </Button>
+
+              <div className="space-y-1">
+                <button
+                  type="button"
+                  onClick={handleViewFullDetails}
+                  className="mx-auto flex min-h-10 items-center gap-1 rounded-md px-2 text-sm font-semibold text-[#6B4423] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600"
+                >
+                  {isArabic ? 'عرض التفاصيل الكاملة' : 'View full coffee details'}
+                </button>
+
+                <p className="text-center text-xs italic text-stone-500">
+                  {isArabic ? 'محمص طازج أسبوعياً في عمان' : 'Roasted fresh weekly in Oman'}
+                </p>
+              </div>
+            </div>
+
             {/* Product Details */}
-            <div className="flex flex-col p-3 md:p-5 space-y-2 md:space-y-4 bg-white">
+            <div className="hidden md:flex flex-col p-3 md:p-5 space-y-2 md:space-y-4 bg-white">
               {/* Product Name and Reviews */}
               <div>
                 <h2 className="text-base md:text-2xl font-bold text-gray-900 mb-1 md:mb-2 leading-tight">{product.name}</h2>
@@ -762,11 +1058,11 @@ export const ProductQuickView: React.FC<ProductQuickViewProps> = ({
 
                     <Button
                       onClick={handleAddToCart}
-                      disabled={currentPrice <= 0 || isVariantOutOfStock}
+                      disabled={currentPrice <= 0 || !isInStock}
                       className="flex-1 h-10 md:h-11 bg-[#6B4423] hover:bg-[#5a3a1e] text-white text-xs md:text-sm font-semibold flex items-center justify-center whitespace-nowrap shadow-md hover:shadow-lg transition-all duration-200"
                     >
                       <ShoppingCart className="w-3.5 h-3.5 md:w-4 md:h-4 ltr:mr-1 rtl:ml-1 md:ltr:mr-1.5 md:rtl:ml-1.5" />
-                      {isArabic ? 'إضافة للسلة' : 'Add to Cart'}
+                      {!isInStock ? (isArabic ? 'غير متوفر' : 'Out of Stock') : (isArabic ? 'إضافة للسلة' : 'Add to Cart')}
                     </Button>
                   </div>
                 </div>

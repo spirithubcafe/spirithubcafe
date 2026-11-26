@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef } from 'react';
 import { Compass, Coffee, Truck } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { ProfessionalHeroSlider } from '../components/layout/ProfessionalHeroSlider';
@@ -25,11 +25,21 @@ const SHOW_EDITORIAL_CONTENT = import.meta.env.VITE_SHOW_HOME_EDITORIAL === 'tru
 // the initial load, preserving the deferred-loading mobile performance budget.
 const DEFERRED_SECTION_ROOT_MARGIN = '0px 0px 75% 0px';
 
-const HomePage: React.FC = () => {
+interface HomePageProps {
+  showProductSections: boolean;
+  setShowProductSections: React.Dispatch<React.SetStateAction<boolean>>;
+  showCarouselSections: boolean;
+  setShowCarouselSections: React.Dispatch<React.SetStateAction<boolean>>;
+}
+
+const HomePage: React.FC<HomePageProps> = ({
+  showProductSections,
+  setShowProductSections,
+  showCarouselSections,
+  setShowCarouselSections,
+}) => {
   const { language, fetchProducts, fetchCategories } = useApp();
   const location = useLocation();
-  const [showProductSections, setShowProductSections] = useState(false);
-  const [showCarouselSections, setShowCarouselSections] = useState(false);
   const productLoadRef = useRef<HTMLDivElement | null>(null);
   const carouselLoadRef = useRef<HTMLDivElement | null>(null);
   const regionPrefix = location.pathname.startsWith('/sa') ? '/sa' : '/om';
@@ -63,7 +73,7 @@ const HomePage: React.FC = () => {
     return () => {
       observer?.disconnect();
     };
-  }, []);
+  }, [setShowProductSections]);
 
   useEffect(() => {
     if (typeof window === 'undefined' || showCarouselSections) {
@@ -97,7 +107,7 @@ const HomePage: React.FC = () => {
     return () => {
       observer.disconnect();
     };
-  }, [showCarouselSections]);
+  }, [setShowCarouselSections, showCarouselSections]);
 
   useEffect(() => {
     if (showProductSections) {

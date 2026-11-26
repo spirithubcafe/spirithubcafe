@@ -13,6 +13,7 @@ import { OMANI_RIAL_SYMBOL } from '../../lib/regionUtils';
 interface Props {
   currentProduct: ApiProduct;
   shopData: ShopPage | null;
+  compactSpacing?: boolean;
 }
 
 // ── Card ──────────────────────────────────────────────────────────────────────
@@ -184,7 +185,7 @@ const RecommendedCard = ({
 
 // ── Section ───────────────────────────────────────────────────────────────────
 
-const RelatedProductsInner = ({ currentProduct, shopData }: Props) => {
+const RelatedProductsInner = ({ currentProduct, shopData, compactSpacing = false }: Props) => {
   const { language } = useApp();
   const { currentRegion } = useRegion();
   const isArabic = language === 'ar';
@@ -271,7 +272,7 @@ const RelatedProductsInner = ({ currentProduct, shopData }: Props) => {
   const shopUrl = `/${currentRegion.code}/shop`;
 
   return (
-    <section className="mt-8 md:mt-10 rounded-2xl bg-[#faf7f2] px-4 py-5 md:px-6 md:py-6">
+    <section className={`${compactSpacing ? 'mt-3' : 'mt-8'} md:mt-10 rounded-2xl bg-[#faf7f2] px-4 py-5 md:px-6 md:py-6`}>
 
       {/* ── Header ── */}
       <div className="mb-4 flex items-center justify-between gap-4">
@@ -367,7 +368,7 @@ const RelatedProductsInner = ({ currentProduct, shopData }: Props) => {
 // Defers scoring + render until the section enters the viewport.
 // Falls back to immediate render on SSR and browsers without IntersectionObserver.
 
-export const RelatedProducts = memo(({ currentProduct, shopData }: Props) => {
+export const RelatedProducts = memo(({ currentProduct, shopData, compactSpacing = false }: Props) => {
   // Default to true when IO is unavailable (SSR, old browsers) so content always renders
   const [isVisible, setIsVisible] = useState(
     () => typeof IntersectionObserver === 'undefined',
@@ -394,8 +395,8 @@ export const RelatedProducts = memo(({ currentProduct, shopData }: Props) => {
 
   if (!isVisible) {
     // Placeholder preserves approximate page height to avoid layout shift
-    return <div ref={sentinelRef} className="mt-8 md:mt-10" style={{ minHeight: 360 }} aria-hidden="true" />;
+    return <div ref={sentinelRef} className={`${compactSpacing ? 'mt-3' : 'mt-8'} md:mt-10`} style={{ minHeight: 360 }} aria-hidden="true" />;
   }
 
-  return <RelatedProductsInner currentProduct={currentProduct} shopData={shopData} />;
+  return <RelatedProductsInner currentProduct={currentProduct} shopData={shopData} compactSpacing={compactSpacing} />;
 });

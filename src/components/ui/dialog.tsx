@@ -48,6 +48,8 @@ type DialogContentProps =
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
     showCloseButton?: boolean
     dir?: 'ltr' | 'rtl'
+    floatingAction?: React.ReactNode
+    scrollClassName?: string
     /**
      * When true, the dialog nearly fills the viewport on mobile (below the `sm`
      * breakpoint) as a floating sheet with a small margin on every side and
@@ -61,7 +63,7 @@ type DialogContentProps =
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   DialogContentProps
->(({ className, children, showCloseButton = true, dir, mobileFullScreen = false, ...props }, ref) => (
+>(({ className, children, showCloseButton = true, dir, mobileFullScreen = false, floatingAction, scrollClassName, ...props }, ref) => (
   <DialogPortal>
     <DialogOverlay />
     <div dir={dir}>
@@ -78,11 +80,13 @@ const DialogContent = React.forwardRef<
         <OverlayScroll
           className={cn(
             "max-h-[calc(85dvh-3rem)]",
-            mobileFullScreen && "max-sm:h-full max-sm:max-h-full"
+            mobileFullScreen && "max-sm:h-full max-sm:max-h-full",
+            scrollClassName
           )}
         >
           <div className="grid gap-4">{children}</div>
         </OverlayScroll>
+        {floatingAction}
         {showCloseButton ? (
           <DialogPrimitive.Close className="absolute top-4 ltr:right-4 rtl:left-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground">
             <XIcon className="h-4 w-4" />

@@ -59,7 +59,12 @@
     "viewDetails": "View Details",
     "addToCart": "Add to Cart",
     "price": "Price",
-    "category": "Category"
+    "category": "Category",
+    "quickView": {
+      "description": "View product options and add the product to your cart.",
+      "loadError": "Product details couldn't be loaded. Please try again.",
+      "retry": "Try again"
+    }
   },
   "footer": {
     "company": "Spirit Hub Cafe Company",

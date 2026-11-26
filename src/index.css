@@ -69,6 +69,13 @@
   animation: product-card-cart-fly 0.8s ease-in-out forwards;
 }
 
+.mobile-product-card-pattern {
+  background-image:
+    repeating-linear-gradient(45deg, rgba(107, 68, 35, 0.08) 0 1px, transparent 1px 24px),
+    repeating-linear-gradient(-45deg, rgba(107, 68, 35, 0.08) 0 1px, transparent 1px 24px);
+  mask-image: linear-gradient(to bottom, black, transparent 70%);
+}
+
 :root {
   /* Navigation Heights - Responsive */
   --nav-height-mobile: 60px;

@@ -216,6 +216,9 @@ function AppContent({ shopRoutes }: { shopRoutes?: ShopRouteComponents }) {
   const ShopCategoryPage = shopRoutes?.category ?? LazyShopCategoryPage;
   const location = useLocation();
   const [isBrowserReady, setIsBrowserReady] = useState(false);
+  // Keep revealed sections ready on Back so native scroll restoration is not clamped.
+  const [showHomeProductSections, setShowHomeProductSections] = useState(false);
+  const [showHomeCarouselSections, setShowHomeCarouselSections] = useState(false);
   const isAdminPage = location.pathname.includes('/admin');
   const isCampaignRoute = isMarketingCampaignRouteEligible(location.pathname);
   const isInvoicePage = location.pathname.startsWith('/invoice/');
@@ -225,6 +228,14 @@ function AppContent({ shopRoutes }: { shopRoutes?: ShopRouteComponents }) {
   // same height everywhere (it used to jump 40px when moving between pages).
   const hasAnnouncementBar = !isAdminPage && !isInvoicePage;
   const routeFallback = <div className="min-h-screen bg-white" />;
+  const homePage = (
+    <HomePage
+      showProductSections={showHomeProductSections}
+      setShowProductSections={setShowHomeProductSections}
+      showCarouselSections={showHomeCarouselSections}
+      setShowCarouselSections={setShowHomeCarouselSections}
+    />
+  );
   const chatBotEnabled =
     !isInvoicePage && !isAdminPage && (import.meta.env.VITE_CHATBOT_ENABLED ?? 'false') === 'true';
   const chatBotReady = useDeferredChatBotReady(chatBotEnabled);
@@ -335,13 +346,13 @@ function AppContent({ shopRoutes }: { shopRoutes?: ShopRouteComponents }) {
         <Route path="/wholesale" element={<Navigate to="/wholesale/dashboard" replace />} />
 
         {/* Root redirect */}
-        <Route path="/" element={<HomePage />} />
+        <Route path="/" element={homePage} />
         <Route path="/shop" element={<ShopPage />} />
         <Route path="/shop/:slug" element={<ShopCategoryPage />} />
         <Route path="/shop/product/:productId" element={<ProductDetailPage />} />
         
         {/* Region-specific routes - /om and /sa */}
-        <Route path="/om" element={<HomePage />} />
+        <Route path="/om" element={homePage} />
         <Route path="/om/profile" element={<ProfilePage />} />
         <Route path="/om/my-account" element={<ProfilePage />} />
         <Route path="/om/favorites" element={<FavoritesPage />} />
@@ -384,7 +395,7 @@ function AppContent({ shopRoutes }: { shopRoutes?: ShopRouteComponents }) {
         <Route path="/om/payment/cancelled" element={<PaymentCancelledPage />} />
         
         {/* Saudi Arabia routes */}
-        <Route path="/sa" element={<HomePage />} />
+        <Route path="/sa" element={homePage} />
         <Route path="/sa/profile" element={<ProfilePage />} />
         <Route path="/sa/my-account" element={<ProfilePage />} />
         <Route path="/sa/favorites" element={<FavoritesPage />} />

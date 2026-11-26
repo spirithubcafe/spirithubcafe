@@ -3,10 +3,13 @@ import { Link, useLocation, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
   ArrowRight,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Coffee,
   Loader2,
+  Minus,
+  Plus,
   ShoppingCart,
   Star,
   Flame,
@@ -282,6 +285,9 @@ export const ProductDetailPage = () => {
   const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false);
   const [isZooming, setIsZooming] = useState(false);
   const [activeTab, setActiveTab] = useState<'description' | 'brewing'>('description');
+  // Phone panel sections start collapsed; price, quantity and Add to Cart stay visible.
+  const [isMobileInfoOpen, setIsMobileInfoOpen] = useState(false);
+  const [isMobileSizeOpen, setIsMobileSizeOpen] = useState(false);
   const [canReview, setCanReview] = useState<boolean | null>(null);
   const [reviewSubmitting, setReviewSubmitting] = useState(false);
   const [isReviewsDialogOpen, setIsReviewsDialogOpen] = useState(false);
@@ -359,11 +365,6 @@ export const ProductDetailPage = () => {
       cancelled = true;
     };
   }, [product?.id, product?.reviews]);
-
-  // Scroll to top when component mounts or productId changes
-  useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [productId]);
 
   useEffect(() => {
     let isMounted = true;
@@ -950,6 +951,23 @@ export const ProductDetailPage = () => {
     });
   };
 
+  // Horizontal swipe on the main photo (phones). In Arabic, swiping right moves forward.
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const handlePhotoTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
+    const touch = event.touches[0];
+    touchStartRef.current = touch ? { x: touch.clientX, y: touch.clientY } : null;
+  };
+  const handlePhotoTouchEnd = (event: React.TouchEvent<HTMLDivElement>) => {
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+    const touch = event.changedTouches[0];
+    if (!start || !touch || images.length < 2) return;
+    const dx = touch.clientX - start.x;
+    if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(touch.clientY - start.y)) return;
+    const forward = dx < 0 ? !isArabic : isArabic;
+    incrementImage(forward ? 1 : -1);
+  };
+
   const decreaseQuantity = () => {
     setQuantity((prev) => Math.max(1, prev - 1));
   };
@@ -965,19 +983,17 @@ export const ProductDetailPage = () => {
     });
   };
 
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+  const handleZoomPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== 'mouse' || !window.matchMedia('(min-width: 64rem)').matches) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
     const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
     e.currentTarget.style.setProperty('--zoom-origin', `${x}% ${y}%`);
+    if (!isZooming) setIsZooming(true);
   };
 
-  const handleMouseEnter = () => {
-    setIsZooming(true);
-  };
-
-  const handleMouseLeave = () => {
-    setIsZooming(false);
+  const handleZoomPointerLeave = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'mouse') setIsZooming(false);
   };
 
   const handleAddToCart = () => {
@@ -1035,6 +1051,25 @@ export const ProductDetailPage = () => {
     language === 'ar' ? 'اختر الحجم' : 'Choose size';
   const stockLabel =
     language === 'ar' ? 'متوفر في المخزون' : 'In Stock';
+
+  // Phone-only details panel: label/value facts in one list.
+  const mobileFacts: { key: string; label: string; value: string; wide?: boolean }[] = [];
+  if (product) {
+    const isAr = language === 'ar';
+    const add = (key: string, label: string, value: string | null | undefined, wide = false) => {
+      if (value) mobileFacts.push({ key, label, value, wide });
+    };
+    add('roast', isAr ? 'التحميص' : 'Roast', isAr ? product.roastLevelAr : product.roastLevel);
+    add('process', isAr ? 'المعالجة' : 'Process', isAr ? product.processAr : product.process);
+    add('variety', isAr ? 'الصنف' : 'Variety', isAr ? product.varietyAr : product.variety);
+    add('altitude', isAr ? 'الارتفاع' : 'Altitude', product.altitude ? `${product.altitude} ${isAr ? 'م' : 'masl'}` : null);
+    add('farm', isAr ? 'المزرعة' : 'Farm', isAr ? product.farmAr : product.farm);
+    add('uses', isAr ? 'الاستخدامات' : 'Best for', isAr ? product.usesAr : product.uses, true);
+  }
+  const originalUnitPrice =
+    selectedVariant?.price && selectedVariant.discountPrice && selectedVariant.discountPrice > 0 && selectedVariant.discountPrice < selectedVariant.price
+      ? selectedVariant.price
+      : null;
 
   const submitReview = async () => {
     if (!product) return;
@@ -1121,14 +1156,15 @@ export const ProductDetailPage = () => {
         type="product"
       />
       {/* Breadcrumb */}
-      <div className="bg-white shadow-sm py-3">
+      {/* Hidden on phones: the Back button below covers it and saves a row. */}
+      <div className="hidden md:block bg-white shadow-sm py-3">
         <div className="container mx-auto px-4">
           <div className="flex items-center gap-2 text-xs text-gray-600">
-            <Link to="/" className="hover:text-amber-600 transition-colors">
+            <Link to={`/${currentRegion.code}`} className="hover:text-amber-600 transition-colors">
               {language === 'ar' ? 'الرئيسية' : 'Home'}
             </Link>
             <span>/</span>
-            <Link to="/products" className="hover:text-amber-600 transition-colors">
+            <Link to={`/${currentRegion.code}/products`} className="hover:text-amber-600 transition-colors">
               {language === 'ar' ? 'المنتجات' : 'Products'}
             </Link>
             {product ? (
@@ -1142,18 +1178,18 @@ export const ProductDetailPage = () => {
       </div>
 
       {/* Main Content */}
-      <div className="py-4 md:py-8">
+      <div className={isVelvetHarmonyDiscovery ? 'py-4 md:py-8' : 'pt-0 pb-4 lg:py-8'}>
         <div className="container mx-auto px-4">
           <div className="mx-auto">
-            {/* Back Button & Share Button */}
+            {/* Back Button & Share Button (coffee products show these over the photo below lg) */}
             {state === 'ready' && product && (
-              <div className="mb-3 md:mb-4 flex items-center justify-between gap-3">
+              <div className={`mb-3 md:mb-4 items-center justify-between gap-3 ${isVelvetHarmonyDiscovery ? 'flex' : 'hidden lg:flex'}`}>
                 <Button
                   variant="outline"
                   asChild
-                  className="gap-2"
+                  className="h-10 gap-2 rounded-full md:h-9 md:rounded-md"
                 >
-                  <Link to={isShopRoute ? `/${currentRegion.code}/shop` : '/products'}>
+                  <Link to={isShopRoute ? `/${currentRegion.code}/shop` : `/${currentRegion.code}/products`}>
                     {language === 'ar' ? (
                       <>
                         الرجوع
@@ -1179,20 +1215,20 @@ export const ProductDetailPage = () => {
             )}
 
             {(state === 'loading' || (state === 'ready' && !shopDataReady)) ? (
-              <div className="bg-white rounded-xl shadow-lg overflow-hidden">
-                <div className="p-3 md:p-4 lg:p-6">
-                  <div className="grid lg:grid-cols-2 gap-4 md:gap-6 lg:gap-8">
+              <div className="-mx-4 lg:mx-0 bg-white lg:rounded-xl lg:shadow-lg overflow-hidden">
+                <div className="p-0 lg:p-6">
+                  <div className="grid lg:grid-cols-2 gap-0 lg:gap-8">
                     {/* Image Gallery Skeleton */}
-                    <div className="space-y-3">
-                      <div className="aspect-square w-full animate-pulse rounded-xl bg-gray-100" />
-                      <div className="flex gap-2">
+                    <div className="lg:space-y-3">
+                      <div className="aspect-square max-h-[40vh] w-full animate-pulse bg-gray-100 lg:max-h-none lg:rounded-xl" />
+                      <div className="hidden lg:flex gap-2">
                         {[0, 1, 2, 3].map((i) => (
                           <div key={i} className="h-16 w-16 shrink-0 animate-pulse rounded-lg bg-gray-100" />
                         ))}
                       </div>
                     </div>
                     {/* Product Info Skeleton */}
-                    <div className="space-y-5">
+                    <div className="relative -mt-6 rounded-t-3xl bg-white px-5 pt-5 pb-5 space-y-5 lg:static lg:mt-0 lg:rounded-none lg:p-0">
                       {/* Name */}
                       <div className="space-y-2">
                         <div className="h-7 w-3/4 animate-pulse rounded-lg bg-gray-100" />
@@ -1267,10 +1303,10 @@ export const ProductDetailPage = () => {
                         {/* Image Gallery */}
                         <div className="space-y-2 md:space-y-3">
                           <div 
-                            className="relative bg-[#fbf8f3] rounded-2xl overflow-hidden aspect-square w-full max-h-[65vh] md:max-h-none cursor-zoom-in"
-                            onMouseMove={handleMouseMove}
-                            onMouseEnter={handleMouseEnter}
-                            onMouseLeave={handleMouseLeave}
+                            className="relative bg-[#fbf8f3] rounded-2xl overflow-hidden aspect-square w-full max-h-[65vh] md:max-h-none lg:cursor-zoom-in"
+                            onPointerMove={handleZoomPointerMove}
+                            onPointerEnter={handleZoomPointerMove}
+                            onPointerLeave={handleZoomPointerLeave}
                           >
                             <img
                               src={images[currentImageIndex]}
@@ -1279,8 +1315,8 @@ export const ProductDetailPage = () => {
                               height={600}
                               fetchPriority="high"
                               decoding="async"
-                              className={`absolute inset-0 h-full w-full object-cover transition-transform duration-200 ${
-                                isZooming ? 'scale-150' : 'scale-100'
+                              className={`absolute inset-0 h-full w-full object-cover scale-100 transition-transform duration-200 motion-reduce:transition-none ${
+                                isZooming ? 'lg:scale-150' : ''
                               } zoom-origin-var`}
                               onError={(event) =>
                                 handleImageError(event, '/images/products/default-product.webp')
@@ -1360,7 +1396,7 @@ export const ProductDetailPage = () => {
                                   <button
                                     type="button"
                                     onClick={() => setIsReviewsDialogOpen(true)}
-                                    className="flex items-center gap-1.5 text-left text-stone-500 hover:opacity-90"
+                                    className="flex items-center gap-1.5 text-start text-stone-500 hover:opacity-90"
                                     aria-label={language === 'ar' ? 'عرض المراجعات' : 'View reviews'}
                                   >
                                     <div className="flex gap-0.5">
@@ -1383,7 +1419,7 @@ export const ProductDetailPage = () => {
                                   <button
                                     type="button"
                                     onClick={() => setIsReviewsDialogOpen(true)}
-                                    className="flex items-center gap-1.5 text-left text-stone-400 hover:opacity-90"
+                                    className="flex items-center gap-1.5 text-start text-stone-400 hover:opacity-90"
                                     aria-label={language === 'ar' ? 'عرض المراجعات' : 'View reviews'}
                                   >
                                     <div className="flex gap-0.5">
@@ -1428,7 +1464,7 @@ export const ProductDetailPage = () => {
                           <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">
                             {displayDescription ? (
                               <div
-                                className="text-xs text-stone-600 leading-relaxed [&_p]:mb-2 [&_ul]:list-disc [&_ul]:ml-5 [&_ul]:mb-2 [&_ol]:list-decimal [&_ol]:ml-5 [&_ol]:mb-2 [&_li]:mb-1 [&_strong]:font-semibold"
+                                className="text-xs text-stone-600 leading-relaxed [&_p]:mb-2 [&_ul]:list-disc [&_ul]:ms-5 [&_ul]:mb-2 [&_ol]:list-decimal [&_ol]:ms-5 [&_ol]:mb-2 [&_li]:mb-1 [&_strong]:font-semibold"
                                 dangerouslySetInnerHTML={{ __html: displayDescription }}
                               />
                             ) : (
@@ -1445,7 +1481,7 @@ export const ProductDetailPage = () => {
                               </span>
                               <div className="flex items-center gap-2">
                                 {!topInStock ? (
-                                  <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-semibold text-red-700">
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-700">
                                     <span className="h-1.5 w-1.5 rounded-full bg-red-500"></span>
                                     {language === 'ar' ? 'غير متوفر' : 'Out of Stock'}
                                   </span>
@@ -1537,74 +1573,28 @@ export const ProductDetailPage = () => {
                     </div>
                   </div>
                 ) : (
-                  <div className="bg-white rounded-xl shadow-lg overflow-hidden">
-                    <div className="p-3 md:p-4 lg:p-6">
-                      <div className="grid lg:grid-cols-[0.48fr_0.52fr] gap-4 md:gap-6 lg:gap-8">
-                        {/* Mobile: Product Name & Rating - Show above image */}
-                        <div className="lg:hidden mb-3">
-                          <h2 className="text-xl md:text-2xl font-bold text-gray-900 mb-2">{displayName}</h2>
-                          
-                          {/* Top Tags - Mobile */}
-                          {product.topTags && product.topTags.length > 0 && (
-                            <div className="flex flex-wrap gap-1.5 mb-2">
-                              {product.topTags.map((tag) => (
-                                <ProductTagBadge key={tag.id} tag={tag} size="md" />
-                              ))}
-                            </div>
-                          )}
-
-                          <div className="flex items-center gap-2 md:gap-3">
-                            {averageRating > 0 ? (
-                              <button
-                                type="button"
-                                onClick={() => setIsReviewsDialogOpen(true)}
-                                className="flex items-center gap-1.5 md:gap-2 text-left hover:opacity-90"
-                                aria-label={language === 'ar' ? 'عرض المراجعات' : 'View reviews'}
-                              >
-                                <div className="flex gap-0.5">
-                                  {[1, 2, 3, 4, 5].map((star) => (
-                                    <Star
-                                      key={star}
-                                      className={`w-3 md:w-3.5 h-3 md:h-3.5 ${
-                                        star <= averageRating
-                                          ? 'text-yellow-400 fill-current'
-                                          : 'text-gray-300'
-                                      }`}
-                                    />
-                                  ))}
-                                </div>
-                                <span className="text-[10px] md:text-xs text-gray-600 underline-offset-2 hover:underline">
-                                  ({averageRating.toFixed(1)})
-                                </span>
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => setIsReviewsDialogOpen(true)}
-                                className="flex items-center gap-1.5 md:gap-2 text-left hover:opacity-90"
-                                aria-label={language === 'ar' ? 'عرض المراجعات' : 'View reviews'}
-                              >
-                                <div className="flex gap-0.5">
-                                  {[1, 2, 3, 4, 5].map((star) => (
-                                    <Star key={star} className="w-3 md:w-3.5 h-3 md:h-3.5 text-gray-300" />
-                                  ))}
-                                </div>
-                                <span className="text-[10px] md:text-xs text-gray-400 underline-offset-2 hover:underline">(0.0)</span>
-                              </button>
-                            )}
-
-                            {product && <ProductViewers productId={String(product.id)} />}
-
-                          </div>
-                        </div>
-
+                  <div className="-mx-4 lg:mx-0 bg-white lg:rounded-xl lg:shadow-lg overflow-hidden">
+                    <div className="p-0 lg:p-6">
+                      <div className="relative grid lg:grid-cols-[0.48fr_0.52fr] gap-0 lg:gap-8">
+                        {/* Phones: blurred copy of the photo behind the glass details panel */}
+                        <img
+                          src={images[currentImageIndex]}
+                          alt=""
+                          aria-hidden="true"
+                          decoding="async"
+                          className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-50 blur-2xl lg:hidden"
+                        />
+                        {/* Fades the blurred photo into the page colour so the panel has no hard bottom edge */}
+                        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-linear-to-b from-transparent to-gray-50 lg:hidden" />
                         {/* Image Gallery */}
-                        <div className="space-y-2 md:space-y-3">
+                        <div className="lg:space-y-3">
                           <div 
-                            className="relative bg-[#fbf8f3] rounded-xl overflow-hidden aspect-square w-full max-h-[65vh] md:max-h-none cursor-zoom-in"
-                            onMouseMove={handleMouseMove}
-                            onMouseEnter={handleMouseEnter}
-                            onMouseLeave={handleMouseLeave}
+                            className="relative bg-[#fbf8f3] lg:rounded-xl overflow-hidden aspect-square w-full max-h-[40vh] lg:max-h-none lg:cursor-zoom-in touch-pan-y"
+                            onPointerMove={handleZoomPointerMove}
+                            onPointerEnter={handleZoomPointerMove}
+                            onPointerLeave={handleZoomPointerLeave}
+                            onTouchStart={handlePhotoTouchStart}
+                            onTouchEnd={handlePhotoTouchEnd}
                           >
                             <img
                               src={images[currentImageIndex]}
@@ -1613,16 +1603,35 @@ export const ProductDetailPage = () => {
                               height={600}
                               fetchPriority="high"
                               decoding="async"
-                              className={`absolute inset-0 h-full w-full object-cover transition-transform duration-200 ${
-                                isZooming ? 'scale-150' : 'scale-100'
+                              className={`absolute inset-0 h-full w-full object-cover scale-100 transition-transform duration-200 motion-reduce:transition-none ${
+                                isZooming ? 'lg:scale-150' : ''
                               } zoom-origin-var`}
                               onError={(event) =>
                                 handleImageError(event, '/images/products/default-product.webp')
                               }
                             />
 
+                            {/* Phones/tablets: Back + Share sit on the photo */}
+                            <div className="absolute inset-x-3 top-3 z-10 flex items-center justify-between lg:hidden">
+                              <Link
+                                to={isShopRoute ? `/${currentRegion.code}/shop` : `/${currentRegion.code}/products`}
+                                aria-label={isArabic ? 'الرجوع' : 'Back'}
+                                className="grid size-10 place-items-center rounded-full bg-white/90 text-stone-800 shadow-md backdrop-blur-sm transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600"
+                              >
+                                {isArabic ? <ArrowRight className="size-[18px]" /> : <ArrowLeft className="size-[18px]" />}
+                              </Link>
+                              <ProductShare
+                                productName={displayName}
+                                productUrl={canonicalUrl}
+                                productDescription={seoMeta?.ogDescription || plainDescription}
+                                tastingNotes={seoMeta?.simpleTastingNotes}
+                                language={language}
+                                compact
+                              />
+                            </div>
+
                             {(product.isFeatured || product.isPremium || product.isLimited) ? (
-                              <div className="absolute top-3 ltr:left-3 rtl:right-3 flex flex-col gap-2">
+                              <div className="absolute top-16 lg:top-3 start-3 flex flex-col gap-2">
                                 {product.isFeatured ? (
                                   <div className="bg-linear-to-r from-yellow-400 to-orange-400 text-white px-3 py-1.5 rounded-full text-sm font-bold shadow-md w-fit">
                                     {language === 'ar' ? 'مميز' : 'Featured'}
@@ -1650,35 +1659,57 @@ export const ProductDetailPage = () => {
                             ) : null}
 
                             {images.length > 1 ? (
-                              <div className={`absolute inset-x-0 top-1/2 flex justify-between px-3 text-white ${language === 'ar' ? 'flex-row-reverse' : ''}`}>
+                              // Physical left/right buttons; in Arabic the left arrow moves forward (reading order).
+                              <div dir="ltr" className="pointer-events-none absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-between px-3 text-white">
                                 <button
                                   type="button"
-                                  onClick={() => incrementImage(-1)}
-                                  className="rounded-full bg-black/40 p-1.5 hover:bg-black/60 transition-colors"
-                                  aria-label={language === 'ar' ? 'الصورة السابقة' : 'Previous image'}
+                                  onClick={() => incrementImage(isArabic ? 1 : -1)}
+                                  className="pointer-events-auto grid size-8 place-items-center rounded-full bg-white/80 text-stone-800 shadow-sm backdrop-blur-sm transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600"
+                                  aria-label={isArabic ? 'الصورة التالية' : 'Previous image'}
                                 >
-                                  <ChevronLeft className="w-4 h-4" />
+                                  <ChevronLeft className="size-4" />
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => incrementImage(1)}
-                                  className="rounded-full bg-black/40 p-1.5 hover:bg-black/60 transition-colors"
-                                  aria-label={language === 'ar' ? 'الصورة التالية' : 'Next image'}
+                                  onClick={() => incrementImage(isArabic ? -1 : 1)}
+                                  className="pointer-events-auto grid size-8 place-items-center rounded-full bg-white/80 text-stone-800 shadow-sm backdrop-blur-sm transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600"
+                                  aria-label={isArabic ? 'الصورة السابقة' : 'Next image'}
                                 >
-                                  <ChevronRight className="w-4 h-4" />
+                                  <ChevronRight className="size-4" />
                                 </button>
+                              </div>
+                            ) : null}
+
+                            {images.length > 1 ? (
+                              <div className="absolute inset-x-0 bottom-7 flex justify-center lg:hidden">
+                                <div className="flex items-center rounded-full bg-black/40 px-1 backdrop-blur-sm">
+                                  {images.map((_, index) => (
+                                    <button
+                                      key={index}
+                                      type="button"
+                                      onClick={() => setCurrentImageIndex(index)}
+                                      aria-label={isArabic ? `الصورة ${index + 1}` : `Image ${index + 1}`}
+                                      aria-current={currentImageIndex === index}
+                                      className="grid h-6 w-5 place-items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white rounded-full"
+                                    >
+                                      <span className={`h-1.5 rounded-full transition-all duration-200 motion-reduce:transition-none ${currentImageIndex === index ? 'w-4 bg-white' : 'w-1.5 bg-white/60'}`} />
+                                    </button>
+                                  ))}
+                                </div>
                               </div>
                             ) : null}
                           </div>
 
                           {images.length > 1 ? (
-                            <div className="flex flex-wrap gap-2 justify-start">
+                            <div className="hidden lg:flex flex-wrap gap-2 p-0.5 justify-start">
                               {images.map((image, index) => (
                                 <button
                                   key={image}
                                   type="button"
                                   onClick={() => setCurrentImageIndex(index)}
-                                  className={`relative h-16 w-16 rounded-lg overflow-hidden border-2 shrink-0 ${
+                                  aria-label={getImageAlt(index)}
+                                  aria-current={currentImageIndex === index}
+                                  className={`relative size-14 md:h-16 md:w-16 rounded-lg overflow-hidden border-2 shrink-0 ${
                                     currentImageIndex === index
                                       ? 'border-amber-500 ring-2 ring-amber-300'
                                       : 'border-transparent hover:border-amber-300'
@@ -1723,7 +1754,7 @@ export const ProductDetailPage = () => {
                                 <button
                                   type="button"
                                   onClick={() => setIsReviewsDialogOpen(true)}
-                                  className="flex items-center gap-2 text-left hover:opacity-90"
+                                  className="flex items-center gap-2 text-start hover:opacity-90"
                                   aria-label={language === 'ar' ? 'عرض المراجعات' : 'View reviews'}
                                 >
                                   <div className="flex gap-0.5">
@@ -1746,7 +1777,7 @@ export const ProductDetailPage = () => {
                                 <button
                                   type="button"
                                   onClick={() => setIsReviewsDialogOpen(true)}
-                                  className="flex items-center gap-2 text-left hover:opacity-90"
+                                  className="flex items-center gap-2 text-start hover:opacity-90"
                                   aria-label={language === 'ar' ? 'عرض المراجعات' : 'View reviews'}
                                 >
                                   <div className="flex gap-0.5">
@@ -1761,12 +1792,12 @@ export const ProductDetailPage = () => {
                               {product && <ProductViewers productId={String(product.id)} />}
 
                               {topInStock ? (
-                                <div className="inline-flex items-center gap-1.5 text-green-600 bg-green-50 px-2.5 py-1 rounded-full ml-auto">
+                                <div className="inline-flex items-center gap-1.5 text-green-600 bg-green-50 px-2.5 py-1 rounded-full ms-auto">
                                   <div className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse"></div>
                                   <span className="text-[10px] font-semibold">{stockLabel}</span>
                                 </div>
                               ) : (
-                                <div className="inline-flex items-center gap-1.5 text-red-700 bg-red-50 px-2.5 py-1 rounded-full ml-auto">
+                                <div className="inline-flex items-center gap-1.5 text-red-700 bg-red-50 px-2.5 py-1 rounded-full ms-auto">
                                   <div className="w-1.5 h-1.5 bg-red-500 rounded-full"></div>
                                   <span className="text-[10px] font-semibold">{language === 'ar' ? 'غير متوفر' : 'Out of Stock'}</span>
                                 </div>
@@ -1775,19 +1806,19 @@ export const ProductDetailPage = () => {
                           </div>
 
                         {/* Coffee Information - Compact List */}
-                        <div className="bg-linear-to-br from-amber-50 to-orange-50 border border-amber-200 rounded-lg p-2.5 md:p-3 space-y-1.5 md:space-y-2">
+                        <div className="hidden lg:block bg-linear-to-br from-amber-50 to-orange-50 border border-amber-200 rounded-lg p-2.5 md:p-3 space-y-1.5 md:space-y-2">
                           <div className="flex items-center gap-1.5 mb-1">
-                            <Coffee className="w-3 md:w-3.5 h-3 md:h-3.5 text-amber-700/70" />
-                            <h3 className="text-[10px] md:text-xs font-bold text-gray-900">
+                            <Coffee className="size-3.5 text-amber-700/70" />
+                            <h3 className="text-xs font-bold text-gray-900">
                               {language === 'ar' ? 'معلومات القهوة' : 'Coffee Information'}
                             </h3>
                           </div>
 
-                          <div className="space-y-1 md:space-y-1.5 text-[10px] md:text-xs">{/* Roast Level */}
+                          <div className="space-y-1 md:space-y-1.5 text-xs">{/* Roast Level */}
                             {(language === 'ar' ? product.roastLevelAr : product.roastLevel) ? (
                               <div className="flex items-center gap-2">
-                                <Flame className="w-3 md:w-3.5 h-3 md:h-3.5 text-amber-600/70 shrink-0" />
-                                <span className="text-gray-600 min-w-[60px] md:min-w-[70px]">
+                                <Flame className="size-3.5 text-amber-600/70 shrink-0" />
+                                <span className="text-gray-600 min-w-[70px]">
                                   {language === 'ar' ? 'التحميص:' : 'Roast:'}
                                 </span>
                                 <span className="font-semibold text-gray-900">
@@ -1799,8 +1830,8 @@ export const ProductDetailPage = () => {
                             {/* Process */}
                             {(language === 'ar' ? product.processAr : product.process) ? (
                               <div className="flex items-center gap-2">
-                                <RotateCw className="w-3 md:w-3.5 h-3 md:h-3.5 text-amber-600/70 shrink-0" />
-                                <span className="text-gray-600 min-w-[60px] md:min-w-[70px]">
+                                <RotateCw className="size-3.5 text-amber-600/70 shrink-0" />
+                                <span className="text-gray-600 min-w-[70px]">
                                   {language === 'ar' ? 'المعالجة:' : 'Process:'}
                                 </span>
                                 <span className="font-semibold text-gray-900">
@@ -1812,8 +1843,8 @@ export const ProductDetailPage = () => {
                             {/* Variety */}
                             {(language === 'ar' ? product.varietyAr : product.variety) ? (
                               <div className="flex items-center gap-2">
-                                <BarChart3 className="w-3 md:w-3.5 h-3 md:h-3.5 text-amber-600/70 shrink-0" />
-                                <span className="text-gray-600 min-w-[60px] md:min-w-[70px]">
+                                <BarChart3 className="size-3.5 text-amber-600/70 shrink-0" />
+                                <span className="text-gray-600 min-w-[70px]">
                                   {language === 'ar' ? 'الصنف:' : 'Variety:'}
                                 </span>
                                 <span className="font-semibold text-gray-900">
@@ -1825,8 +1856,8 @@ export const ProductDetailPage = () => {
                             {/* Altitude */}
                             {product.altitude ? (
                               <div className="flex items-center gap-2">
-                                <MapPin className="w-3 md:w-3.5 h-3 md:h-3.5 text-amber-600/70 shrink-0" />
-                                <span className="text-gray-600 min-w-[60px] md:min-w-[70px]">
+                                <MapPin className="size-3.5 text-amber-600/70 shrink-0" />
+                                <span className="text-gray-600 min-w-[70px]">
                                   {language === 'ar' ? 'الارتفاع:' : 'Altitude:'}
                                 </span>
                                 <span className="font-semibold text-gray-900">
@@ -1838,8 +1869,8 @@ export const ProductDetailPage = () => {
                             {/* Farm */}
                             {(language === 'ar' ? product.farmAr : product.farm) ? (
                               <div className="flex items-center gap-2">
-                                <Wheat className="w-3 md:w-3.5 h-3 md:h-3.5 text-amber-600/70 shrink-0" />
-                                <span className="text-gray-600 min-w-[60px] md:min-w-[70px]">
+                                <Wheat className="size-3.5 text-amber-600/70 shrink-0" />
+                                <span className="text-gray-600 min-w-[70px]">
                                   {language === 'ar' ? 'المزرعة:' : 'Farm:'}
                                 </span>
                                 <span className="font-semibold text-gray-900">
@@ -1851,8 +1882,8 @@ export const ProductDetailPage = () => {
                             {/* Notes */}
                             {displayNotes ? (
                               <div className="flex items-start gap-2">
-                                <ClipboardList className="w-3 md:w-3.5 h-3 md:h-3.5 text-amber-600/70 shrink-0 mt-0.5" />
-                                <span className="text-gray-600 min-w-[60px] md:min-w-[70px]">
+                                <ClipboardList className="size-3.5 text-amber-600/70 shrink-0 mt-0.5" />
+                                <span className="text-gray-600 min-w-[70px]">
                                   {language === 'ar' ? 'النكهات:' : 'Notes:'}
                                 </span>
                                 <span className="font-semibold text-gray-900 flex-1">
@@ -1866,11 +1897,11 @@ export const ProductDetailPage = () => {
                               <div className="mt-1.5 md:mt-2 pt-1.5 md:pt-2 border-t border-amber-200">
                                 <div className="bg-rose-50 border border-rose-200 rounded-md px-2 md:px-2.5 py-1 md:py-1.5">
                                   <div className="flex items-center gap-2">
-                                    <Coffee className="w-2.5 md:w-3.5 h-2.5 md:h-3.5 text-rose-600/70 shrink-0" />
-                                    <span className="text-rose-700 font-medium text-[9px] md:text-[10px]">
+                                    <Coffee className="size-3.5 text-rose-600/70 shrink-0" />
+                                    <span className="text-rose-700 font-medium text-[11px] md:text-[10px]">
                                       {language === 'ar' ? 'الاستخدامات:' : 'Best For:'}
                                     </span>
-                                    <span className="font-bold text-rose-900 text-[10px] md:text-xs">
+                                    <span className="font-bold text-rose-900 text-xs">
                                       {language === 'ar' ? product.usesAr : product.uses}
                                     </span>
                                   </div>
@@ -1881,23 +1912,23 @@ export const ProductDetailPage = () => {
                         </div>
 
                         {/* Price, Variants, and Cart Section */}
-                        <div className="bg-linear-to-br from-amber-50 to-orange-50 border border-amber-200 rounded-xl p-3 md:p-4 space-y-2 md:space-y-3 mt-3 md:mt-4">
+                        <div className="hidden lg:block bg-linear-to-br from-amber-50 to-orange-50 border border-amber-200 rounded-xl p-3 md:p-4 space-y-2 md:space-y-3 mt-3 md:mt-4">
                           {/* Price */}
                           <div className="flex items-center justify-between py-0.5 md:py-1 border-b border-amber-200/50 pb-1.5 md:pb-2">
                             <div className="flex items-center gap-1.5">
                               <Coffee className="w-3.5 md:w-4 h-3.5 md:h-4 text-amber-700/70" />
                               <div className="flex flex-col">
-                                <span className="text-[11px] md:text-sm text-gray-700 font-semibold">
+                                <span className="text-sm text-gray-700 font-semibold">
                                   {language === 'ar' ? 'اختر الحجم' : 'Choose Size'}
                                 </span>
                                 {isUfoDripProduct(product) ? (
-                                  <span className="text-[9px] md:text-[10px] text-emerald-700">
+                                  <span className="text-[11px] md:text-[10px] text-emerald-700">
                                     {language === 'ar'
                                       ? '♻️ علب يو إف أو دريب قابلة لإعادة التدوير'
                                       : '♻️ UFO Drip Boxes – 100% recyclable'}
                                   </span>
                                 ) : isCapsuleProduct(product) ? (
-                                  <span className="text-[9px] md:text-[10px] text-emerald-700">
+                                  <span className="text-[11px] md:text-[10px] text-emerald-700">
                                     {language === 'ar'
                                       ? '♻️ كبسولات ألمنيوم قابلة لإعادة التدوير'
                                       : '♻️ Aluminium capsules – 100% recyclable'}
@@ -1907,7 +1938,7 @@ export const ProductDetailPage = () => {
                             </div>
                             <div className="flex items-center gap-2">
                               {!topInStock ? (
-                                <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-semibold text-red-700">
+                                <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-700">
                                   <span className="h-1.5 w-1.5 rounded-full bg-red-500"></span>
                                   {language === 'ar' ? 'غير متوفر' : 'Out of Stock'}
                                 </span>
@@ -1928,7 +1959,7 @@ export const ProductDetailPage = () => {
                               <label className="sr-only">
                                 {chooseOptionLabel}
                               </label>
-                              <div className="flex flex-wrap gap-1.5 md:gap-2">
+                              <div className="grid grid-cols-[repeat(auto-fit,minmax(6rem,1fr))] gap-2 lg:flex lg:flex-wrap">
                                 {product.variants.map((variant) => {
                                   const variantPrice = resolvePrice(product, variant);
                                   const label = resolveVariantLabel(variant, language, product);
@@ -1943,12 +1974,13 @@ export const ProductDetailPage = () => {
                                       key={variant.id}
                                       type="button"
                                       onClick={() => setSelectedVariantId(variant.id)}
-                                      className={`rounded-lg font-semibold min-w-[100px] md:min-w-[110px] text-xs md:text-sm ${
+                                      aria-pressed={isSelected}
+                                      className={`rounded-lg font-semibold lg:min-w-[110px] text-xs md:text-sm ${
                                         isUfoDrip || isCapsule
                                           ? 'px-3 md:px-4 py-1.5 md:py-2 bg-[#6B4423] text-white border-2 border-[#6B4423] cursor-default'
                                           : `px-3 md:px-4 py-2 md:py-2.5 transition-all duration-200 ${
                                               isSelected
-                                                ? 'bg-[#6B4423] hover:bg-[#5a3a1e] text-white shadow-md scale-105'
+                                                ? 'bg-[#6B4423] hover:bg-[#5a3a1e] text-white shadow-md border-2 border-[#6B4423] lg:scale-105'
                                                 : 'bg-white text-amber-900 hover:bg-amber-50 border-2 border-amber-300 hover:border-[#6B4423] hover:shadow-sm'
                                             }`
                                       } ${variantOutOfStock ? 'opacity-60' : ''}`}
@@ -1968,7 +2000,7 @@ export const ProductDetailPage = () => {
                                           <div className="flex flex-col items-center">
                                             <div className="flex items-center gap-1.5">
                                               {hasDiscount && (
-                                                <span className={`text-[10px] line-through ${isSelected ? 'text-white/70' : 'text-amber-600/70'}`}>
+                                                <span className={`text-[11px] lg:text-[10px] line-through ${isSelected ? 'text-white/70' : 'text-amber-600/70'}`}>
                                                   {formatCurrency(variant.price!, language)}
                                                 </span>
                                               )}
@@ -1997,7 +2029,7 @@ export const ProductDetailPage = () => {
 
                           {/* Quantity and Add to Cart */}
                           <div className="pt-1 md:pt-2 space-y-2">
-                            <span className="text-[10px] md:text-xs font-semibold text-gray-700">
+                            <span className="text-xs font-semibold text-gray-700">
                               {language === 'ar' ? 'الكمية' : 'Quantity'}
                             </span>
                             <div className="flex items-center gap-1.5">
@@ -2071,10 +2103,201 @@ export const ProductDetailPage = () => {
 
                           {/* Roasted Fresh Weekly in Oman */}
                           <div className="text-center pt-0.5 md:pt-1 border-t border-amber-200/50">
-                            <p className="text-[10px] md:text-xs text-gray-500 italic">
+                            <p className="text-xs text-gray-500 italic">
                               {language === 'ar' ? 'محمص طازج أسبوعياً في عمان' : 'Roasted fresh weekly in Oman'}
                             </p>
                           </div>
+                        </div>
+
+                        {/* Mobile: one light panel under the photo (Starbucks-style). Details and size collapse; price, quantity and cart stay visible. */}
+                        <div className="lg:hidden isolate relative z-10 -mt-6 rounded-t-3xl bg-white/60 px-5 pt-5 pb-5 space-y-4 shadow-[0_-6px_24px_rgba(0,0,0,0.08)] ring-1 ring-white/60 backdrop-blur-xl backdrop-saturate-150">
+                          {/* The desktop h1 is display:none here, so this is the page heading on phones (mobile-first indexing). */}
+                          <div>
+                            <span
+                              aria-hidden="true"
+                              className="mobile-product-card-pattern pointer-events-none absolute inset-0 -z-10 rounded-t-3xl"
+                            />
+                            <h1 className="text-xl font-bold leading-snug text-stone-900">{displayName}</h1>
+                            {displayNotes ? (
+                              <p className="mt-1 text-sm text-stone-600">{displayNotes}</p>
+                            ) : null}
+                            <div className="mt-2 flex items-center gap-2 text-xs text-stone-600">
+                              <button
+                                type="button"
+                                onClick={() => setIsReviewsDialogOpen(true)}
+                                aria-label={language === 'ar' ? 'عرض المراجعات' : 'View reviews'}
+                                className="-my-2 inline-flex min-h-9 items-center gap-1 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600"
+                              >
+                                <Star aria-hidden="true" className={`size-4 ${averageRating > 0 ? 'fill-current text-yellow-400' : 'text-stone-300'}`} />
+                                <span className="font-semibold text-stone-800">
+                                  {averageRating > 0 ? averageRating.toFixed(1) : (language === 'ar' ? 'كن أول من يقيّم' : 'Be the first to review')}
+                                </span>
+                              </button>
+                              <span aria-hidden="true">·</span>
+                              <span className={`font-medium ${topInStock ? 'text-green-700' : 'text-red-700'}`}>
+                                {topInStock ? stockLabel : (language === 'ar' ? 'غير متوفر' : 'Out of Stock')}
+                              </span>
+                            </div>
+                          </div>
+
+                          {mobileFacts.length > 0 ? (
+                            <div className="border-t border-stone-300/60">
+                              <button
+                                type="button"
+                                onClick={() => setIsMobileInfoOpen((open) => !open)}
+                                aria-expanded={isMobileInfoOpen}
+                                aria-controls="pdp-mobile-info"
+                                className="flex min-h-12 w-full items-center gap-3 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-600"
+                              >
+                                <span className="text-sm font-semibold text-stone-900">
+                                  {language === 'ar' ? 'معلومات القهوة' : 'Coffee information'}
+                                </span>
+                                <span className="ms-auto min-w-0 truncate text-xs text-stone-500">
+                                  {isMobileInfoOpen ? '' : mobileFacts.slice(0, 2).map((fact) => fact.value).join(' · ')}
+                                </span>
+                                <ChevronDown aria-hidden="true" className={`size-4 shrink-0 text-stone-500 transition-transform duration-200 motion-reduce:transition-none ${isMobileInfoOpen ? 'rotate-180' : ''}`} />
+                              </button>
+                              <div
+                                id="pdp-mobile-info"
+                                inert={!isMobileInfoOpen}
+                                className={`grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none ${isMobileInfoOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}
+                              >
+                                <div className="overflow-hidden">
+                                  <dl className="grid grid-cols-2 gap-x-4 gap-y-3 pb-3">
+                                    {mobileFacts.map((fact) => (
+                                      <div key={fact.key} className={`min-w-0 ${fact.wide ? 'col-span-2' : ''}`}>
+                                        <dt className="text-[11px] font-medium uppercase tracking-wide text-stone-500">{fact.label}</dt>
+                                        <dd className="mt-0.5 text-sm font-semibold leading-snug text-stone-900">{fact.value}</dd>
+                                      </div>
+                                    ))}
+                                  </dl>
+                                </div>
+                              </div>
+                            </div>
+                          ) : null}
+
+                          {product.variants && product.variants.length > 0 ? (
+                            <div className="-mt-4 border-t border-stone-300/60">
+                              <button
+                                type="button"
+                                onClick={() => setIsMobileSizeOpen((open) => !open)}
+                                aria-expanded={isMobileSizeOpen}
+                                aria-controls="pdp-mobile-size"
+                                className="flex min-h-12 w-full items-center gap-3 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-600"
+                              >
+                                <span className="text-sm font-semibold text-stone-900">{chooseOptionLabel}</span>
+                                {selectedVariant ? (
+                                  <span className="ms-auto rounded-lg bg-[#6B4423] px-2.5 py-1 text-xs font-semibold text-white">
+                                    {resolveVariantLabel(selectedVariant, language, product)}
+                                  </span>
+                                ) : null}
+                                <ChevronDown aria-hidden="true" className={`size-4 shrink-0 text-stone-500 transition-transform duration-200 motion-reduce:transition-none ${selectedVariant ? '' : 'ms-auto'} ${isMobileSizeOpen ? 'rotate-180' : ''}`} />
+                              </button>
+                              <div
+                                id="pdp-mobile-size"
+                                inert={!isMobileSizeOpen}
+                                className={`grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none ${isMobileSizeOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}
+                              >
+                                <div className="overflow-hidden">
+                                  <div role="radiogroup" aria-label={chooseOptionLabel} className="flex flex-wrap gap-2 p-0.5 pb-3">
+                                    {product.variants.map((variant) => {
+                                      const isSelected = selectedVariant?.id === variant.id;
+                                      const variantOutOfStock = (variant.stockQuantity ?? 0) <= 0;
+                                      return (
+                                        <button
+                                          key={variant.id}
+                                          type="button"
+                                          role="radio"
+                                          aria-checked={isSelected}
+                                          onClick={() => setSelectedVariantId(variant.id)}
+                                          className={`h-11 min-w-14 rounded-xl border px-3.5 text-sm font-semibold transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 ${
+                                            isSelected
+                                              ? 'border-[#6B4423] bg-[#6B4423] text-white'
+                                              : 'border-stone-300 bg-white/70 text-stone-700'
+                                          } ${variantOutOfStock ? 'opacity-50 line-through' : ''}`}
+                                        >
+                                          {resolveVariantLabel(variant, language, product)}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                  {isUfoDripProduct(product) || isCapsuleProduct(product) ? (
+                                    <p className="pb-3 text-xs text-stone-500">
+                                      {isUfoDripProduct(product)
+                                        ? (language === 'ar' ? '7 أكياس تقطير فردية · علب قابلة لإعادة التدوير' : '7 single-serve drip filters · 100% recyclable boxes')
+                                        : (language === 'ar' ? '10 كبسولات قهوة · ألمنيوم قابل لإعادة التدوير' : '10 coffee capsules · 100% recyclable aluminium')}
+                                    </p>
+                                  ) : null}
+                                </div>
+                              </div>
+                            </div>
+                          ) : null}
+
+                          <div className="-mt-4 flex items-end justify-between gap-3 border-t border-stone-300/60 pt-4">
+                            <div className="min-w-0">
+                              {originalUnitPrice && price > 0 ? (
+                                <span className="block text-xs text-stone-500 line-through">
+                                  {formatCurrency(originalUnitPrice * quantity, language)}
+                                </span>
+                              ) : null}
+                              <span className="block text-2xl font-bold leading-tight text-stone-900">
+                                {price > 0
+                                  ? formatCurrency(price * quantity, language)
+                                  : language === 'ar' ? 'السعر عند الطلب' : 'Price on request'}
+                              </span>
+                            </div>
+                            <div
+                              role="group"
+                              aria-label={language === 'ar' ? 'الكمية' : 'Quantity'}
+                              className="flex h-11 shrink-0 items-center rounded-xl border border-stone-300 bg-white/70"
+                            >
+                              <button
+                                type="button"
+                                onClick={decreaseQuantity}
+                                disabled={quantity <= 1}
+                                aria-label={language === 'ar' ? 'تقليل الكمية' : 'Decrease quantity'}
+                                className="grid size-11 place-items-center rounded-s-xl text-stone-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-600 disabled:text-stone-300"
+                              >
+                                <Minus aria-hidden="true" className="size-4" />
+                              </button>
+                              <span aria-live="polite" className="w-7 text-center text-base font-semibold tabular-nums text-stone-900">
+                                {quantity}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={increaseQuantity}
+                                disabled={quantity >= maxQty}
+                                aria-label={language === 'ar' ? 'زيادة الكمية' : 'Increase quantity'}
+                                className="grid size-11 place-items-center rounded-e-xl text-stone-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-600 disabled:text-stone-300"
+                              >
+                                <Plus aria-hidden="true" className="size-4" />
+                              </button>
+                            </div>
+                          </div>
+
+                          <Button
+                            type="button"
+                            onClick={handleAddToCart}
+                            disabled={!isAvailable || price <= 0 || isVariantOutOfStock}
+                            className="h-12 w-full gap-2 rounded-xl bg-[#6B4423] text-base font-semibold text-white hover:bg-[#5a3a1e]"
+                          >
+                            <ShoppingCart aria-hidden="true" className="size-5" />
+                            {isVariantOutOfStock || !topInStock
+                              ? (language === 'ar' ? 'غير متوفر' : 'Out of Stock')
+                              : addToCartLabel}
+                          </Button>
+
+                          {product.bottomTags && product.bottomTags.length > 0 ? (
+                            <div className="flex flex-wrap justify-center gap-2">
+                              {product.bottomTags.map((tag) => (
+                                <ProductTagBadge key={tag.id} tag={tag} />
+                              ))}
+                            </div>
+                          ) : null}
+
+                          <p className="text-center text-xs italic text-stone-500">
+                            {language === 'ar' ? 'محمص طازج أسبوعياً في عمان' : 'Roasted fresh weekly in Oman'}
+                          </p>
                         </div>
                       </div>
                     </div>
@@ -2084,16 +2307,16 @@ export const ProductDetailPage = () => {
 
               {/* Tabs Section for Description */}
               {!isVelvetHarmonyDiscovery && displayDescription && (
-                <div className="mt-4 md:mt-6 bg-white rounded-xl shadow-lg overflow-hidden">
+                <div className="-mx-4 overflow-hidden border-t border-stone-200/70 bg-[#fcfcfc] px-5 pb-1 md:pb-5 lg:mx-0 lg:mt-6 lg:rounded-xl lg:border-t-0 lg:bg-white lg:px-0 lg:pb-0 lg:shadow-lg">
                   <div className="border-b border-gray-200">
                     <div className="container mx-auto">
                       <div className="flex">
                         <button
                           type="button"
                           onClick={() => setActiveTab('description')}
-                          className={`px-4 md:px-6 py-2 md:py-3 text-xs md:text-sm font-semibold transition-colors ${
+                          className={`flex-1 md:flex-none px-4 md:px-6 py-3 text-sm font-semibold transition-colors ${
                             activeTab === 'description'
-                              ? 'text-gray-700 border-b-2 border-amber-600 bg-amber-50'
+                              ? 'text-[#6B4423] border-b-2 border-[#6B4423] lg:bg-amber-50 lg:text-gray-700 lg:border-amber-600'
                               : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'
                           }`}
                         >
@@ -2102,9 +2325,9 @@ export const ProductDetailPage = () => {
                         <button
                           type="button"
                           onClick={() => setActiveTab('brewing')}
-                          className={`px-4 md:px-6 py-2 md:py-3 text-xs md:text-sm font-semibold transition-colors ${
+                          className={`flex-1 md:flex-none px-4 md:px-6 py-3 text-sm font-semibold transition-colors ${
                             activeTab === 'brewing'
-                              ? 'text-gray-700 border-b-2 border-amber-600 bg-amber-50'
+                              ? 'text-[#6B4423] border-b-2 border-[#6B4423] lg:bg-amber-50 lg:text-gray-700 lg:border-amber-600'
                               : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'
                           }`}
                         >
@@ -2113,30 +2336,30 @@ export const ProductDetailPage = () => {
                       </div>
                     </div>
                   </div>
-                  <div className="p-4 md:p-6">
+                  <div className="py-4 lg:p-6">
                     {activeTab === 'description' ? (
                       <>
                         <div className="relative">
                           <div 
-                            className={`text-xs md:text-sm text-gray-600 leading-relaxed [&_p]:mb-2 md:[&_p]:mb-3 [&_ul]:list-disc [&_ul]:ml-6 [&_ul]:mb-2 md:[&_ul]:mb-3 [&_ol]:list-decimal [&_ol]:ml-6 [&_ol]:mb-2 md:[&_ol]:mb-3 [&_li]:mb-1 md:[&_li]:mb-1.5 [&_h1]:text-lg md:[&_h1]:text-xl [&_h1]:font-bold [&_h1]:mb-2 md:[&_h1]:mb-3 [&_h2]:text-base md:[&_h2]:text-lg [&_h2]:font-bold [&_h2]:mb-1.5 md:[&_h2]:mb-2 [&_h3]:text-sm md:[&_h3]:text-base [&_h3]:font-semibold [&_h3]:mb-1.5 md:[&_h3]:mb-2 [&_strong]:font-bold [&_em]:italic [&_a]:text-amber-600 [&_a]:underline [&_a:hover]:text-amber-700 [&_img]:rounded-lg [&_img]:my-2 md:[&_img]:my-3 transition-all duration-300 ${
+                            className={`text-xs md:text-sm text-gray-600 leading-relaxed [&_p]:mb-2 md:[&_p]:mb-3 [&_ul]:list-disc [&_ul]:ms-6 [&_ul]:mb-2 md:[&_ul]:mb-3 [&_ol]:list-decimal [&_ol]:ms-6 [&_ol]:mb-2 md:[&_ol]:mb-3 [&_li]:mb-1 md:[&_li]:mb-1.5 [&_h1]:text-base md:[&_h1]:text-xl [&_h1]:font-bold [&_h1]:leading-snug [&_h1]:text-stone-900 [&_h2]:text-stone-900 [&_h1]:mb-2 md:[&_h1]:mb-3 [&_h2]:text-base md:[&_h2]:text-lg [&_h2]:font-bold [&_h2]:mb-1.5 md:[&_h2]:mb-2 [&_h3]:text-sm md:[&_h3]:text-base [&_h3]:font-semibold [&_h3]:mb-1.5 md:[&_h3]:mb-2 [&_strong]:font-bold [&_em]:italic [&_a]:text-amber-600 [&_a]:underline [&_a:hover]:text-amber-700 [&_img]:rounded-lg [&_img]:my-2 md:[&_img]:my-3 transition-all duration-300 ${
                               !isDescriptionExpanded ? 'line-clamp-3 md:line-clamp-4' : ''
                             }`}
                             dangerouslySetInnerHTML={{ __html: displayDescription }}
                           />
                           {!isDescriptionExpanded && (
-                            <div className="absolute bottom-0 left-0 right-0 h-10 md:h-12 bg-linear-to-t from-white to-transparent pointer-events-none"></div>
+                            <div className="absolute bottom-0 left-0 right-0 h-10 md:h-12 bg-linear-to-t from-[#fcfcfc] to-transparent pointer-events-none lg:from-white"></div>
                           )}
                         </div>
                         <button
                           type="button"
                           onClick={() => setIsDescriptionExpanded(!isDescriptionExpanded)}
-                          className="mt-2 md:mt-3 text-amber-600 hover:text-amber-700 font-semibold text-[10px] md:text-xs flex items-center gap-1 transition-colors"
+                          className="mt-1 md:mt-3 -mb-2 md:mb-0 py-2 md:py-0 text-amber-700 hover:text-amber-800 font-semibold text-xs flex items-center gap-1 transition-colors"
                         >
                           {isDescriptionExpanded
                             ? (language === 'ar' ? 'عرض أقل' : 'Read Less')
                             : (language === 'ar' ? 'قراءة المزيد' : 'Read More')}
                           <svg
-                            className={`w-3 md:w-3.5 h-3 md:h-3.5 transition-transform duration-300 ${
+                            className={`size-3.5 transition-transform duration-300 ${
                               isDescriptionExpanded ? 'rotate-180' : ''
                             }`}
                             fill="none"
@@ -2148,7 +2371,7 @@ export const ProductDetailPage = () => {
                         </button>
                       </>
                     ) : (
-                      <div className="text-[10px] md:text-xs text-gray-600 leading-relaxed">
+                      <div className="text-xs text-gray-600 leading-relaxed">
                         {/* Check if product is UFO Drip Coffee */}
                         {product && (product.name?.toLowerCase().includes('ufo') || product.category?.name?.toLowerCase().includes('ufo')) ? (
                           // UFO Drip Coffee Brewing Guide
@@ -2512,13 +2735,13 @@ export const ProductDetailPage = () => {
               <Suspense
                 fallback={
                   <div
-                    className="mt-8 md:mt-10"
+                    className={`${!isVelvetHarmonyDiscovery && displayDescription ? 'mt-3' : 'mt-8'} md:mt-10`}
                     style={{ minHeight: 360 }}
                     aria-hidden="true"
                   />
                 }
               >
-                <RelatedProducts currentProduct={product} shopData={shopData ?? null} />
+                <RelatedProducts currentProduct={product} shopData={shopData ?? null} compactSpacing={!isVelvetHarmonyDiscovery && Boolean(displayDescription)} />
               </Suspense>
 
               {/* Reviews Popup */}

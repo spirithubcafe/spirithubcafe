@@ -24,6 +24,8 @@ interface ProductShareProps {
   productDescription?: string;
   tastingNotes?: string;
   language?: string;
+  /** Round icon-only trigger (used over the product photo on phones). */
+  compact?: boolean;
 }
 
 export const ProductShare: React.FC<ProductShareProps> = ({
@@ -32,6 +34,7 @@ export const ProductShare: React.FC<ProductShareProps> = ({
   productDescription,
   tastingNotes,
   language = 'en',
+  compact = false,
 }) => {
   const [isCopied, setIsCopied] = useState(false);
 
@@ -104,6 +107,15 @@ export const ProductShare: React.FC<ProductShareProps> = ({
   return (
     <Dialog>
       <DialogTrigger asChild>
+        {compact ? (
+          <button
+            type="button"
+            aria-label={language === 'ar' ? 'مشاركة' : 'Share'}
+            className="grid size-10 place-items-center rounded-full bg-white/90 text-stone-800 shadow-md backdrop-blur-sm transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600"
+          >
+            <Share2 aria-hidden="true" className="size-[18px]" />
+          </button>
+        ) : (
         <Button
           variant="outline"
           size="lg"
@@ -118,6 +130,7 @@ export const ProductShare: React.FC<ProductShareProps> = ({
             <div className="absolute inset-0 animate-shimmer bg-gradient-to-r from-transparent via-white/30 to-transparent" />
           </div>
         </Button>
+        )}
       </DialogTrigger>
       <DialogContent className="sm:max-w-sm p-4" dir={language === 'ar' ? 'rtl' : 'ltr'}>
         <DialogHeader className="pb-2">

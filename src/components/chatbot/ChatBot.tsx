@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
+import { useLocation } from 'react-router-dom';
 import { X, RotateCcw, Minimize2, Truck, Headphones } from 'lucide-react';
 import { AnimatedIcon } from '../icons/AnimatedIcon';
 import { useRegion } from '../../hooks/useRegion';
@@ -1480,6 +1481,11 @@ export const ChatBot: React.FC = () => {
   const showSuggestions = messages.length <= 1 && !isLoading;
   const isSendDisabled = !input.trim() || isLoading;
   const reduceMotion = useReducedMotion() ?? false;
+  // Phone product pages are already busy (photo controls + buy panel), so the launcher only shows there from lg up.
+  const isProductPage = /^(?:\/[a-z]{2})?\/(?:products|shop\/product)\/[^/]+\/?$/.test(useLocation().pathname);
+  const launcherClass = isProductPage
+    ? 'hidden lg:flex bottom-8 size-16'
+    : 'flex bottom-[calc(6.25rem+env(safe-area-inset-bottom))] size-16 md:bottom-8';
 
   return (
     <>
@@ -1495,11 +1501,11 @@ export const ChatBot: React.FC = () => {
             whileTap={reduceMotion ? undefined : { scale: 0.94 }}
             transition={{ type: 'spring', damping: 24, stiffness: 360 }}
             onClick={() => { setIsOpen(true); setIsMinimized(false); }}
-            className="fixed bottom-[calc(6.25rem+env(safe-area-inset-bottom))]             z-50 flex size-16 items-center justify-center rounded-full bg-white/90 shadow-2xl shadow-rose-900/10 ring-1 ring-rose-100 backdrop-blur transition-colors hover:bg-white outline-none focus-visible:ring-2 focus-visible:ring-[#c69c6d] focus-visible:ring-offset-2 md:bottom-8"
-            style={{ [isAr ? 'left' : 'right']: '1.25rem' }}
+            className={`fixed ${launcherClass} z-50 items-center justify-center rounded-full bg-white/90 shadow-2xl shadow-rose-900/10 ring-1 ring-rose-100 backdrop-blur transition-colors hover:bg-white outline-none focus-visible:ring-2 focus-visible:ring-[#c69c6d] focus-visible:ring-offset-2`}
+            style={{ [isAr ? 'left' : 'right']: isProductPage ? '0.75rem' : '1.25rem' }}
             aria-label={isAr ? 'افتح مساعد سبيريت هب' : 'Open SpiritHub AI'}
           >
-                        <img src={CHATBOT_LOGO} alt="" loading="lazy" decoding="async" className="relative z-10 size-12 object-contain drop-shadow-sm" />
+                        <img src={CHATBOT_LOGO} alt="" loading="lazy" decoding="async" className={`relative z-10 object-contain drop-shadow-sm ${isProductPage ? 'size-8 lg:size-12' : 'size-12'}`} />
                         <span className="absolute bottom-1 end-1 z-20 flex size-3 items-center justify-center rounded-full bg-white shadow-sm">
                           <span className="size-2 rounded-full bg-emerald-400" />
                         </span>

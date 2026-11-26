@@ -30,8 +30,7 @@ import type { Category as ApiCategory } from '../../types/product';
 const AuthModal = lazy(() => import('../auth/AuthModal').then((m) => ({ default: m.AuthModal })));
 const MinimalUserProfile = lazy(() => import('../auth/MinimalUserProfile').then((m) => ({ default: m.MinimalUserProfile })));
 
-// Mobile drawer styles, matched to the mobile bottom nav (MobileBottomNav.tsx):
-// dark glass, white/70 items, the coffee highlight for the current page.
+// Mobile drawer: dark glass with a coffee highlight for the current page.
 const DRAWER_FOCUS = 'outline-none focus-visible:ring-2 focus-visible:ring-[#c69c6d]';
 const DRAWER_ITEM = `flex h-11 w-full items-center gap-3 rounded-2xl px-3.5 text-[14px] font-medium transition-colors duration-200 ${DRAWER_FOCUS}`;
 const DRAWER_ITEM_IDLE = 'text-white/70 hover:bg-white/[0.06] hover:text-white';
