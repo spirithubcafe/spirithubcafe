@@ -8,7 +8,6 @@ import { useRegion } from '../../hooks/useRegion';
 import { AnimatedIcon, type AnimatedIconName } from '../icons/AnimatedIcon';
 import {
   BottomNavigation,
-  BottomNavigationAccessory,
   BottomNavigationHighlight,
   BottomNavigationIcon,
   BottomNavigationItem,
@@ -83,7 +82,7 @@ export const MobileBottomNav = () => {
         value={value}
         scrollBehavior="minimize"
         aria-label={t('nav.mobileNavigation')}
-        className="pointer-events-auto mx-auto flex max-w-md items-center gap-2.5 max-[375px]:gap-1"
+        className="pointer-events-auto mx-auto flex max-w-md items-center"
       >
         <div className="relative min-w-0 flex-1 rounded-full bg-white/90 p-1 shadow-[0_8px_24px_-8px_rgba(0,0,0,0.25)] ring-1 ring-zinc-300/70 backdrop-blur-xl backdrop-saturate-150">
           <BottomNavigationHighlight className="rounded-full bg-zinc-900/10 ring-1 ring-zinc-500/20" />
@@ -113,38 +112,42 @@ export const MobileBottomNav = () => {
                 </BottomNavigationItem>
               </li>
             ))}
+            <li className="min-w-0 flex-1">
+              <button
+                type="button"
+                aria-label={cartLabel}
+                aria-haspopup="dialog"
+                aria-expanded={isCartOpen}
+                onClick={() => {
+                  vibrate(8);
+                  openCart();
+                }}
+                className={cn(
+                  'relative z-10 flex h-[54px] w-full flex-col items-center justify-center rounded-full outline-none transition-colors duration-200 ease-out focus-visible:ring-2 focus-visible:ring-zinc-800 motion-reduce:transition-none',
+                  isCartOpen ? 'bg-zinc-900/10 text-zinc-950' : 'text-zinc-800 hover:text-zinc-950',
+                )}
+              >
+                <BottomNavigationIcon minimizedOffset={ICON_MINIMIZED_OFFSET}>
+                  <AnimatedIcon name="shopping-cart" className="size-5" animate={cartBump || isCartOpen} />
+                  {totalItems > 0 ? (
+                    <span
+                      aria-hidden="true"
+                      className="absolute -end-2.5 -top-2 flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-zinc-900 px-1 text-[9px] font-bold leading-none text-white tabular-nums ring-2 ring-white"
+                    >
+                      {/* Re-keyed per count so the number pops when an item is added. */}
+                      <span key={totalItems} data-pop={cartBump ? '' : undefined}>
+                        {totalItems > 99 ? '99+' : totalItems}
+                      </span>
+                    </span>
+                  ) : null}
+                </BottomNavigationIcon>
+                <BottomNavigationLabel className="max-w-full truncate px-1 pt-1 text-[11px] font-medium leading-4 max-[375px]:px-0 max-[375px]:text-[10px]">
+                  {t('nav.cart')}
+                </BottomNavigationLabel>
+              </button>
+            </li>
           </ul>
         </div>
-
-        <BottomNavigationAccessory className="size-[62px] shrink-0 rounded-full bg-white/90 p-1 shadow-[0_8px_24px_-8px_rgba(0,0,0,0.25)] ring-1 ring-zinc-300/70 backdrop-blur-xl backdrop-saturate-150 max-[375px]:size-[54px]">
-          <button
-            type="button"
-            aria-label={cartLabel}
-            aria-haspopup="dialog"
-            aria-expanded={isCartOpen}
-            onClick={() => {
-              vibrate(8);
-              openCart();
-            }}
-            className={cn(
-              'relative flex size-full items-center justify-center rounded-full outline-none transition-[transform,color,background-color] duration-200 ease-out focus-visible:ring-2 focus-visible:ring-zinc-800 active:scale-[0.94] motion-reduce:transition-none motion-reduce:active:scale-100',
-              isCartOpen ? 'bg-zinc-900/10 text-zinc-950' : 'text-zinc-800 hover:bg-zinc-900/10 hover:text-zinc-950',
-            )}
-          >
-            <AnimatedIcon name="shopping-cart" className="size-5" animate={cartBump || isCartOpen} />
-            {totalItems > 0 ? (
-              <span
-                aria-hidden="true"
-                className="absolute end-1.5 top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-zinc-900 px-1 text-[10px] font-bold leading-none text-white tabular-nums ring-2 ring-white"
-              >
-                {/* Re-keyed per count so the number pops when an item is added. */}
-                <span key={totalItems} data-pop={cartBump ? '' : undefined}>
-                  {totalItems > 99 ? '99+' : totalItems}
-                </span>
-              </span>
-            ) : null}
-          </button>
-        </BottomNavigationAccessory>
       </BottomNavigation>
     </div>
   );
