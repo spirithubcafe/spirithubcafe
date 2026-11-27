@@ -1,21 +1,20 @@
-import React, { useEffect, useState } from 'react';
-import { Images, Instagram, Play } from 'lucide-react';
-import { Button } from '../ui/button';
-import { Card, CardContent, CardFooter } from '../ui/card';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Play } from 'lucide-react';
+import useEmblaCarousel from 'embla-carousel-react';
+import { AnimatedIcon } from '../icons/AnimatedIcon';
 import { REGION_INFO } from '../../config/regionInfo';
 import { useApp } from '../../hooks/useApp';
 import { useRegion } from '../../hooks/useRegion';
 import {
   parsePinnedPermalinks,
   selectInstagramPosts,
-  type InstagramMediaType,
   type InstagramPost,
 } from '../../lib/instagramFeed.ts';
-import { ProductCardSkeleton } from './ProductGridSkeleton';
 import { HOMEPAGE_CONTAINER, homepageSectionClassName } from './homepageSectionSpacing';
 import { HomeSectionHeader } from './HomeSectionHeader';
 
-const POST_COUNT = 6;
+const POST_COUNT = 8;
+const CAROUSEL_OPTIONS = { align: 'start', containScroll: 'trimSnaps', dragFree: true } as const;
 // Latest posts, live, from the official Instagram Graph API (api/instagram/feed.js).
 const LIVE_FEED_URL = '/api/instagram/feed?postLimit=25';
 const FALLBACK_PROFILE = 'https://www.instagram.com/spirithubcafe/';
@@ -45,101 +44,66 @@ function useInstagramPosts(): FeedState {
   return state;
 }
 
-const MEDIA_LABELS: Record<InstagramMediaType, { en: string; ar: string }> = {
-  IMAGE: { en: 'Post', ar: 'منشور' },
-  VIDEO: { en: 'Reel', ar: 'ريلز' },
-  CAROUSEL_ALBUM: { en: 'Album', ar: 'ألبوم' },
-};
+type InstagramSlideProps = { post: InstagramPost; isArabic: boolean };
 
-/**
- * Instagram post in the same card as the homepage ProductCard (same frame,
- * rows and heights), so the grid reads as one family with the product grids
- * and ProductCardSkeleton (without the notes row) matches it exactly while loading.
- */
-const InstagramPostCard: React.FC<{ post: InstagramPost; handle: string; isArabic: boolean }> = ({
-  post,
-  handle,
-  isArabic,
-}) => {
-  const typeLabel = MEDIA_LABELS[post.mediaType][isArabic ? 'ar' : 'en'];
-  const date = post.timestamp
-    ? new Intl.DateTimeFormat(isArabic ? 'ar' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(post.timestamp)
-    : '';
-  const title = post.title || (isArabic ? 'منشور على إنستغرام' : 'Instagram post');
-  const openLabel = isArabic ? 'شاهد على إنستغرام' : 'View on Instagram';
-
-  return (
-    <Card className="group relative flex h-full flex-col overflow-hidden border border-stone-100 bg-white py-0 shadow-sm transition-all duration-300 hover:shadow-md">
-      <a
-        href={post.permalink}
-        target="_blank"
-        rel="noopener noreferrer"
-        tabIndex={-1}
-        aria-hidden="true"
-        className="relative block aspect-square overflow-hidden bg-[#fbf8f3]"
-      >
-        <img
-          src={post.imageUrl}
-          alt=""
-          width={480}
-          height={480}
-          loading="lazy"
-          decoding="async"
-          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
-        />
-        <span className="absolute end-2 top-2 flex size-8 items-center justify-center rounded-full bg-white/90 text-stone-700 shadow-md backdrop-blur-sm">
-          <Instagram className="size-4" />
+const InstagramSlide: React.FC<InstagramSlideProps> = ({ post, isArabic }) => (
+  <a
+    href={post.permalink}
+    target="_blank"
+    rel="noopener noreferrer"
+    className="instagram-card group relative min-w-0 shrink-0 overflow-hidden rounded-xl bg-[#dedbd5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#69736f] focus-visible:ring-offset-2 focus-visible:ring-offset-[#fbfbf9]"
+    aria-label={isArabic ? 'فتح منشور إنستغرام' : 'Open Instagram post'}
+  >
+    <img
+      src={post.imageUrl}
+      alt={post.title || (isArabic ? 'منشور على إنستغرام' : 'Instagram post')}
+      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+      loading="lazy"
+      decoding="async"
+      width={252}
+      height={420}
+    />
+    <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/28 via-black/8 to-transparent opacity-80 transition-opacity duration-300 group-hover:opacity-100" />
+    {post.mediaType === 'VIDEO' && (
+      <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/15">
+        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-black/55 text-white">
+          <Play className="h-5 w-5 fill-white" />
         </span>
-        {post.mediaType !== 'IMAGE' && (
-          <span className="absolute bottom-2 start-2 flex items-center gap-1 rounded-full bg-black/60 px-2.5 py-1 text-xs font-bold text-white backdrop-blur-sm">
-            {post.mediaType === 'VIDEO' ? <Play className="size-3 fill-white" /> : <Images className="size-3" />}
-            {typeLabel}
-          </span>
-        )}
-      </a>
-
-      <CardContent className="flex flex-1 flex-col p-3 pt-1">
-        <div className="mb-1 flex min-h-6 items-center">
-          <span className="max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-[10px] font-bold uppercase tracking-[0.14em] text-stone-400">
-            {date ? `${typeLabel} · ${date}` : typeLabel}
-          </span>
-        </div>
-        <h3 className="mb-2 line-clamp-2 min-h-10 text-sm font-extrabold text-stone-900 transition-colors group-hover:text-amber-700" dir="auto">
-          <a
-            href={post.permalink}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="block focus-visible:outline-2! focus-visible:-outline-offset-2 focus-visible:outline-amber-600!"
-          >
-            {title}
-          </a>
-        </h3>
-        <div className="mt-auto flex items-center justify-between border-t border-stone-100 pt-2">
-          <span className="text-sm font-bold leading-6 text-stone-900" dir="ltr">{handle}</span>
-        </div>
-      </CardContent>
-
-      <CardFooter className="p-3 pt-0">
-        <Button
-          asChild
-          size="sm"
-          className="w-full bg-amber-600 text-white shadow-md transition-all hover:bg-amber-700 hover:shadow-lg"
-        >
-          <a href={post.permalink} target="_blank" rel="noopener noreferrer" aria-label={`${openLabel}: ${title}`}>
-            <Instagram className="size-3.5" aria-hidden="true" />
-            <span className="text-xs font-semibold">{openLabel}</span>
-          </a>
-        </Button>
-      </CardFooter>
-    </Card>
-  );
-};
+      </div>
+    )}
+  </a>
+);
 
 export const InstagramSection: React.FC = () => {
   const { language } = useApp();
   const { currentRegion } = useRegion();
   const isArabic = language === 'ar';
   const feed = useInstagramPosts();
+  const [emblaRef, emblaApi] = useEmblaCarousel(CAROUSEL_OPTIONS);
+  const [canScrollPrev, setCanScrollPrev] = useState(false);
+  const [canScrollNext, setCanScrollNext] = useState(false);
+
+  const updateScrollState = useCallback(() => {
+    if (!emblaApi) return;
+    setCanScrollPrev(emblaApi.canScrollPrev());
+    setCanScrollNext(emblaApi.canScrollNext());
+  }, [emblaApi]);
+
+  useEffect(() => {
+    if (!emblaApi) return;
+    updateScrollState();
+    emblaApi.on('select', updateScrollState);
+    emblaApi.on('reInit', updateScrollState);
+    return () => {
+      emblaApi.off('select', updateScrollState);
+      emblaApi.off('reInit', updateScrollState);
+    };
+  }, [emblaApi, updateScrollState]);
+
+  useEffect(() => {
+    emblaApi?.reInit();
+    updateScrollState();
+  }, [feed.status, feed.posts.length, emblaApi, updateScrollState]);
 
   const profileUrl = REGION_INFO[currentRegion.code]?.social.instagram || FALLBACK_PROFILE;
   const handle = `@${profileUrl.split('/').filter(Boolean).pop()}`;
@@ -153,22 +117,156 @@ export const InstagramSection: React.FC = () => {
           action={{ label: `${isArabic ? 'تابعنا' : 'Follow'} ${handle}`, to: profileUrl, external: true }}
         />
 
-        {/* Same grid as the product sections. While loading, ProductCardSkeleton reserves the
-            exact card size, so nothing moves when posts arrive. If the feed is unavailable,
-            only the header and the Follow link remain. */}
+        {/* Skeleton cards use the same aspect ratio and width as the loaded slides, so nothing
+            moves when posts arrive. If the feed is unavailable, only the header remains. */}
         {feed.status !== 'failed' && (
-          <div
-            className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 lg:grid-cols-6"
-            aria-busy={feed.status === 'loading'}
-          >
-            {feed.status === 'loading'
-              ? Array.from({ length: POST_COUNT }).map((_, index) => <ProductCardSkeleton key={index} showNotes={false} />)
-              : feed.posts.map((post) => (
-                  <InstagramPostCard key={post.id} post={post} handle={handle} isArabic={isArabic} />
-                ))}
+          <div className="relative" aria-busy={feed.status === 'loading'}>
+            <div className="ig-edge ig-edge-left" />
+            <div className="ig-edge ig-edge-right" />
+            {feed.status === 'ready' && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => emblaApi?.scrollPrev()}
+                  disabled={!canScrollPrev}
+                  aria-label={isArabic ? 'التمرير لليسار' : 'Scroll left'}
+                  className="ig-nav ig-nav-left"
+                >
+                  <AnimatedIcon name="chevron-left" className="size-4 sm:size-5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => emblaApi?.scrollNext()}
+                  disabled={!canScrollNext}
+                  aria-label={isArabic ? 'التمرير لليمين' : 'Scroll right'}
+                  className="ig-nav ig-nav-right"
+                >
+                  <AnimatedIcon name="chevron-right" className="size-4 sm:size-5" />
+                </button>
+              </>
+            )}
+
+            <div ref={emblaRef} className="instagram-viewport overflow-hidden">
+              <div className="instagram-strip flex pb-2">
+                {feed.status === 'loading'
+                  ? Array.from({ length: POST_COUNT }).map((_, index) => (
+                      <div
+                        key={`instagram-skeleton-${index}`}
+                        className="instagram-card relative min-w-0 shrink-0 overflow-hidden rounded-xl bg-[#dfddd8] animate-pulse"
+                        aria-hidden="true"
+                      />
+                    ))
+                  : feed.posts.map((post) => (
+                      <InstagramSlide key={post.id} post={post} isArabic={isArabic} />
+                    ))}
+              </div>
+            </div>
           </div>
         )}
       </div>
+
+      <style>{`
+        .instagram-viewport {
+          cursor: grab;
+        }
+
+        .instagram-viewport:active {
+          cursor: grabbing;
+        }
+
+        .instagram-strip {
+          direction: ltr;
+          margin-left: -8px;
+        }
+
+        .instagram-card {
+          flex: 0 0 clamp(140px, 17.2vw, 208px);
+          margin-left: 8px;
+          aspect-ratio: 3 / 4;
+        }
+
+        .ig-edge {
+          pointer-events: none;
+          position: absolute;
+          top: 0;
+          z-index: 10;
+          display: none;
+          height: 100%;
+          width: 32px;
+        }
+
+        .ig-edge-left {
+          left: 0;
+          background: linear-gradient(90deg, rgba(255, 255, 255, 0.96), rgba(255, 255, 255, 0));
+        }
+
+        .ig-edge-right {
+          right: 0;
+          background: linear-gradient(270deg, rgba(255, 255, 255, 0.96), rgba(255, 255, 255, 0));
+        }
+
+        .ig-nav {
+          position: absolute;
+          top: 50%;
+          transform: translateY(-50%);
+          z-index: 20;
+          height: 40px;
+          width: 40px;
+          border: 1px solid rgba(77, 91, 84, 0.18);
+          border-radius: 999px;
+          background: rgba(255, 253, 249, 0.97);
+          color: #445250;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          box-shadow: 0 14px 28px rgba(28, 27, 25, 0.14);
+          backdrop-filter: blur(10px);
+          transition: all 0.2s ease;
+        }
+
+        .ig-nav:hover:not(:disabled) {
+          background: #fffdf9;
+          transform: translateY(-50%) scale(1.03);
+        }
+
+        .ig-nav:disabled {
+          opacity: 0.35;
+          cursor: not-allowed;
+        }
+
+        .ig-nav-left {
+          left: -10px;
+        }
+
+        .ig-nav-right {
+          right: -10px;
+        }
+
+        @media (max-width: 640px) {
+          .instagram-card {
+            flex-basis: calc((100% - 16px) / 3);
+          }
+
+          .ig-nav {
+            height: 32px;
+            width: 32px;
+          }
+
+          .ig-nav-left {
+            left: 2px;
+          }
+
+          .ig-nav-right {
+            right: 2px;
+          }
+        }
+
+        @media (min-width: 768px) {
+          .ig-edge {
+            display: block;
+          }
+        }
+      `}</style>
     </section>
   );
 };

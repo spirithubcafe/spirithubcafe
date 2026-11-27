@@ -21,14 +21,32 @@ interface SlideData {
   cta?: string;
 }
 
-// The previous mobile hero images (colombia / ethiopia / indonesia new-harvest) are intentionally unused for now.
-const MOBILE_HERO_IMAGES = [
-  '/images/slides/spirithub-oman-offer-mobile.webp',
+interface MobileHeroSlide {
+  image: string;
+  alt: string;
+  titleEn: string;
+  titleAr: string;
+  badgeEn: string;
+  badgeAr: string;
+  taglineEn: string;
+  taglineAr: string;
+}
+
+// The previous mobile hero images (colombia / ethiopia / indonesia new-harvest, november cold-brew offer) are intentionally unused for now.
+const MOBILE_HERO_SLIDES: MobileHeroSlide[] = [
+  {
+    image: '/images/slides/omani-coffee-qahwa-dallah-dates-hospitality.webp',
+    alt: 'Omani man pouring traditional qahwa from a dallah into a cup',
+    titleEn: 'OMANI COFFEE – TRADITIONAL QAHWA',
+    titleAr: 'القهوة العُمانية التقليدية',
+    badgeEn: 'NEW ARRIVAL',
+    badgeAr: 'وصل حديثًا',
+    taglineEn: 'QAHWA · DALLAH & DATES HOSPITALITY',
+    taglineAr: 'قهوة الضيافة العُمانية مع التمر',
+  },
 ];
 
-const MOBILE_HERO_IMAGE_ALTS = [
-  'SpiritHub November offer: buy 2, get 1 free',
-];
+const MOBILE_HERO_IMAGES = MOBILE_HERO_SLIDES.map((slide) => slide.image);
 
 
 // Kept for future re-enable of mobile hero video without changing current image-only behavior.
@@ -374,11 +392,10 @@ export const ProfessionalHeroSlider: React.FC = () => {
   }, [slides.length, currentSlide]);
 
   const currentSlideData = slides[currentSlide];
-  const safeMobileImageIndex = mobileImageIndex % MOBILE_HERO_IMAGES.length;
-  const currentMobileHeroImage = MOBILE_HERO_IMAGES[safeMobileImageIndex];
-  const currentHeroImageAlt = isMobile
-    ? MOBILE_HERO_IMAGE_ALTS[safeMobileImageIndex] ?? currentSlideData.title
-    : currentSlideData.title;
+  const safeMobileImageIndex = mobileImageIndex % MOBILE_HERO_SLIDES.length;
+  const currentMobileSlide = MOBILE_HERO_SLIDES[safeMobileImageIndex];
+  const currentMobileHeroImage = currentMobileSlide.image;
+  const currentHeroImageAlt = isMobile ? currentMobileSlide.alt : currentSlideData.title;
   const currentHeroImageSrc = isMobile ? currentMobileHeroImage : currentSlideData.image;
 
   // Function to go to next slide - only on desktop
@@ -446,7 +463,7 @@ export const ProfessionalHeroSlider: React.FC = () => {
       <div className="slider-backgrounds">
         <div
           key={isMobile ? currentMobileHeroImage : currentSlide}
-          className={`slide-background ${!isMobile && currentSlide !== 0 ? 'slide-background--fade' : ''}`.trim()}
+          className={`slide-background ${(isMobile ? safeMobileImageIndex !== 0 : currentSlide !== 0) ? 'slide-background--fade' : ''}`.trim()}
         >
           {isMobile && USE_MOBILE_HERO_VIDEO ? (
             <video
@@ -510,18 +527,21 @@ export const ProfessionalHeroSlider: React.FC = () => {
         </div>
       )}
 
-      {/* Mobile offer text: centered above the bottles */}
-      <div className="mobile-offer-strip">
-        <p className="mobile-offer-strip__en">BUY 2, GET 1 FREE</p>
-        <p className="mobile-offer-strip__ar" lang="ar" dir="rtl">اشترِ ٢ والثالث مجانًا!</p>
+      {/* Mobile offer text: centered above the background subject */}
+      <div
+        key={currentMobileSlide.image}
+        className={`mobile-offer-strip ${safeMobileImageIndex !== 0 ? 'mobile-offer-strip--fade' : ''}`.trim()}
+      >
+        <p className="mobile-offer-strip__en">{currentMobileSlide.titleEn}</p>
+        <p className="mobile-offer-strip__ar" lang="ar" dir="rtl">{currentMobileSlide.titleAr}</p>
         <p className="mobile-offer-strip__badge">
-          <span>NOVEMBER SPECIAL</span>
+          <span>{currentMobileSlide.badgeEn}</span>
           <span className="mobile-offer-strip__divider" aria-hidden="true" />
-          <span lang="ar" dir="rtl" className="mobile-offer-strip__badge-ar">عرض نوفمبر</span>
+          <span lang="ar" dir="rtl" className="mobile-offer-strip__badge-ar">{currentMobileSlide.badgeAr}</span>
         </p>
         <p className="mobile-offer-strip__product">
-          <span>COLD BREW OFFER · 1L &amp; 200ML</span>
-          <span lang="ar" dir="rtl" className="mobile-offer-strip__product-ar">عرض كولد برو ١ لتر و٢٠٠ مل</span>
+          <span>{currentMobileSlide.taglineEn}</span>
+          <span lang="ar" dir="rtl" className="mobile-offer-strip__product-ar">{currentMobileSlide.taglineAr}</span>
         </p>
       </div>
 

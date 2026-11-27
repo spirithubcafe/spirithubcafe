@@ -55,6 +55,13 @@
   animation: hero-fade-in 0.55s ease-out both;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .slide-background--fade,
+  .mobile-offer-strip--fade {
+    animation: none;
+  }
+}
+
 .background-picture {
   display: block;
   width: 100%;
@@ -393,6 +400,10 @@
   padding-inline: 0.75rem;
   text-align: center;
   pointer-events: none;
+}
+
+.mobile-offer-strip--fade {
+  animation: hero-fade-in 0.55s ease-out both;
 }
 
 /* Soft dark halo keeps the text readable over the bright light beam */
