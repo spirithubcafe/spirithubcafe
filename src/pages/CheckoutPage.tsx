@@ -24,7 +24,7 @@ import type { CheckoutOrder } from '../types/checkout';
 import { Seo } from '../components/seo/Seo';
 import { siteMetadata } from '../config/siteMetadata';
 import { SearchableSelect } from '../components/ui/searchable-select';
-import { computeShippingMethods, calculateAramexShippingRate, GCC_LOCATIONS } from '@/lib/shipping';
+import { computeShippingMethods, calculateAramexShippingRate, GCC_LOCATIONS, getCountryByIso2 } from '@/lib/shipping';
 import { useShopPage } from '@/hooks/useShop';
 import { formatPrice, OMANI_RIAL_SYMBOL } from '@/lib/regionUtils';
 import { OmaniRialPrice } from '../components/ui/OmaniRialPrice';
@@ -164,6 +164,12 @@ type CheckoutCountryOption = {
 const gccCountryNameMap = new Map(
   GCC_LOCATIONS.map((c) => [c.iso2, { name_en: c.name_en, name_ar: c.name_ar }])
 );
+
+// Used when the Aramex countries API is unavailable so checkout keeps working.
+const GCC_FALLBACK_COUNTRIES: CheckoutCountryOption[] = GCC_PRIORITY_COUNTRY_CODES.flatMap((iso2) => {
+  const names = gccCountryNameMap.get(iso2);
+  return names ? [{ iso2, name_en: names.name_en, name_ar: names.name_ar }] : [];
+});
 
 const buildGccCityArabicMap = () => {
   const map = new Map<string, Map<string, string>>();
@@ -387,7 +393,9 @@ export const CheckoutPage: React.FC = () => {
 
       setCountries(list);
     } catch (_e: any) {
-      setCountriesError(_e?.message || 'Failed to load countries');
+      console.warn('Aramex countries unavailable, using GCC fallback:', _e?.message);
+      setCountries(GCC_FALLBACK_COUNTRIES);
+      setCountriesError(null);
     } finally {
       setCountriesLoading(false);
     }
@@ -409,8 +417,12 @@ export const CheckoutPage: React.FC = () => {
         .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
       setCitiesByCountry((prev) => ({ ...prev, [cc]: cities }));
     } catch (_e) {
-      // Keep silent; user can still type address and proceed with pickup.
-      setCitiesByCountry((prev) => ({ ...prev, [cc]: [] }));
+      // Aramex cities unavailable: fall back to the static GCC city list for this country.
+      const fallbackCities = (getCountryByIso2(cc)?.cities ?? [])
+        .map((x) => x.name_en.trim())
+        .filter(Boolean)
+        .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+      setCitiesByCountry((prev) => ({ ...prev, [cc]: fallbackCities }));
     } finally {
       setCitiesLoadingByCountry((prev) => ({ ...prev, [cc]: false }));
     }
