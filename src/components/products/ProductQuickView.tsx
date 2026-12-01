@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import * as RadioGroup from '@radix-ui/react-radio-group';
-import { ShoppingCart, X, Coffee, Star, Loader2, Flame, RotateCw, BarChart3, MapPin, Wheat, ClipboardList, ChevronDown, ChevronLeft, ChevronRight, Minus, Plus, Check } from 'lucide-react';
+import { ShoppingCart, X, Coffee, Star, Loader2, Flame, RotateCw, BarChart3, MapPin, Wheat, ClipboardList, ChevronDown, ChevronLeft, ChevronRight, Minus, Plus } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { 
   Dialog,
@@ -307,7 +307,6 @@ export const ProductQuickView: React.FC<ProductQuickViewProps> = ({
 
   // Phone layout: collapsible sections, swipeable photo, and the facts list.
   const [isMobileInfoOpen, setIsMobileInfoOpen] = useState(false);
-  const [isMobileSizeOpen, setIsMobileSizeOpen] = useState(false);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const handlePhotoTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
     const touch = event.touches[0];
@@ -340,6 +339,11 @@ export const ProductQuickView: React.FC<ProductQuickViewProps> = ({
     add('altitude', isArabic ? 'الارتفاع' : 'Altitude', fullProduct.altitude ? `${fullProduct.altitude} ${isArabic ? 'م' : 'masl'}` : null);
     add('farm', isArabic ? 'المزرعة' : 'Farm', isArabic && fullProduct.farmAr ? fullProduct.farmAr : fullProduct.farm);
     add('uses', isArabic ? 'الاستخدامات' : 'Best for', isArabic && fullProduct.usesAr ? fullProduct.usesAr : fullProduct.uses, true);
+    if (isUfoDripProduct(fullProduct) || isCapsuleProduct(fullProduct)) {
+      add('pack', isArabic ? 'العبوة' : 'Pack', isUfoDripProduct(fullProduct)
+        ? (isArabic ? '7 أكياس تقطير فردية · علب قابلة لإعادة التدوير' : '7 single-serve drip filters · 100% recyclable boxes')
+        : (isArabic ? '10 كبسولات قهوة · ألمنيوم قابل لإعادة التدوير' : '10 coffee capsules · 100% recyclable aluminium'), true);
+    }
   }
   const chooseSizeLabel = isArabic ? 'اختر الحجم' : 'Choose size';
 
@@ -658,61 +662,37 @@ export const ProductQuickView: React.FC<ProductQuickViewProps> = ({
               ) : null}
 
               {fullProduct?.variants && fullProduct.variants.length > 0 ? (
-                <div className="-mt-4 border-t border-stone-300/60">
-                  <button
-                    type="button"
-                    onClick={() => setIsMobileSizeOpen((value) => !value)}
-                    aria-expanded={isMobileSizeOpen}
-                    aria-controls="qv-mobile-size"
-                    className="flex min-h-12 w-full items-center gap-3 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-600"
+                <div className="-mt-4 flex min-h-12 items-center gap-3 border-t border-stone-300/60">
+                  <span className="shrink-0 text-sm font-semibold text-stone-900">{chooseSizeLabel}</span>
+                  <RadioGroup.Root
+                    aria-label={chooseSizeLabel}
+                    dir={isArabic ? 'rtl' : 'ltr'}
+                    value={selectedVariantId === null ? undefined : String(selectedVariantId)}
+                    onValueChange={(value) => setSelectedVariantId(Number(value))}
+                    className="ms-auto flex min-w-0 items-center gap-1 overflow-x-auto py-0.5"
                   >
-                    <span className="text-sm font-semibold text-stone-900">{chooseSizeLabel}</span>
-                    {selectedVariant && !isMobileSizeOpen ? (
-                      <span className="ms-auto rounded-lg bg-[#6B4423] px-2.5 py-1 text-xs font-semibold text-white">
-                        {resolveVariantLabel(selectedVariant)}
-                      </span>
-                    ) : null}
-                    <ChevronDown aria-hidden="true" className={`size-4 shrink-0 text-stone-500 transition-transform duration-200 motion-reduce:transition-none ${selectedVariant && !isMobileSizeOpen ? '' : 'ms-auto'} ${isMobileSizeOpen ? 'rotate-180' : ''}`} />
-                  </button>
-                  <div
-                    id="qv-mobile-size"
-                    inert={!isMobileSizeOpen}
-                    className={`grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none ${isMobileSizeOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}
-                  >
-                    <div className="overflow-hidden">
-                      <RadioGroup.Root
-                        aria-label={chooseSizeLabel}
-                        dir={isArabic ? 'rtl' : 'ltr'}
-                        value={selectedVariantId === null ? undefined : String(selectedVariantId)}
-                        onValueChange={(value) => setSelectedVariantId(Number(value))}
-                        className="flex flex-wrap gap-2 p-0.5 pb-3"
-                      >
-                        {fullProduct.variants.map((variant) => {
-                          const isSelected = selectedVariant?.id === variant.id;
-                          const variantOutOfStock = (variant.stockQuantity ?? 0) <= 0;
-                          return (
-                            <RadioGroup.Item
-                              key={variant.id}
-                              value={String(variant.id)}
-                              className={`relative inline-flex h-11 min-w-20 items-center justify-center rounded-full border px-8 text-sm font-semibold transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 ${
-                                isSelected ? 'border-[#6B4423] bg-[#6B4423] text-white shadow-sm' : 'border-stone-300 bg-white/70 text-stone-700 hover:border-stone-400 hover:bg-white'
-                              } ${variantOutOfStock ? 'opacity-50 line-through' : ''}`}
-                            >
-                              <Check aria-hidden="true" className={`absolute start-3 size-3.5 ${isSelected ? '' : 'invisible'}`} />
-                              {resolveVariantLabel(variant)}
-                            </RadioGroup.Item>
-                          );
-                        })}
-                      </RadioGroup.Root>
-                      {isUfoDripProduct(fullProduct) || isCapsuleProduct(fullProduct) ? (
-                        <p className="pb-3 text-xs text-stone-500">
-                          {isUfoDripProduct(fullProduct)
-                            ? (isArabic ? '7 أكياس تقطير فردية · علب قابلة لإعادة التدوير' : '7 single-serve drip filters · 100% recyclable boxes')
-                            : (isArabic ? '10 كبسولات قهوة · ألمنيوم قابل لإعادة التدوير' : '10 coffee capsules · 100% recyclable aluminium')}
-                        </p>
-                      ) : null}
-                    </div>
-                  </div>
+                    {fullProduct.variants.map((variant) => {
+                      const isSelected = selectedVariant?.id === variant.id;
+                      const variantOutOfStock = (variant.stockQuantity ?? 0) <= 0;
+                      const label = resolveVariantLabel(variant);
+                      return (
+                        <RadioGroup.Item
+                          key={variant.id}
+                          value={String(variant.id)}
+                          aria-label={variantOutOfStock ? `${label} - ${isArabic ? 'غير متوفر حالياً' : 'Currently unavailable'}` : label}
+                          className="grid h-11 min-w-11 shrink-0 place-items-center whitespace-nowrap rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-600"
+                        >
+                          <span className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors duration-150 motion-reduce:transition-none ${
+                            isSelected
+                              ? 'border-[#6B4423] bg-[#6B4423] text-white'
+                              : 'border-stone-300 bg-white/70 text-stone-700'
+                          } ${variantOutOfStock ? 'opacity-50 line-through' : ''}`}>
+                            {label}
+                          </span>
+                        </RadioGroup.Item>
+                      );
+                    })}
+                  </RadioGroup.Root>
                 </div>
               ) : null}
 

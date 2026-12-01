@@ -161,31 +161,6 @@ export const ProfessionalHeroSlider: React.FC = () => {
       cta: language === 'ar' ? 'تسوّق القهوة' : 'OUR COFFEE'
     },
     {
-      id: '1b',
-      image: '/images/slides/spirithub-oman-specialty-coffee-bottles.webp',
-      imageClassName: 'background-image--nitro',
-      overlayClassName: 'background-overlay--nitro',
-      badge: 'NOVEMBER SPECIAL | عرض نوفمبر',
-      promoClassName: 'hero-promo-card--offer',
-      title: language === 'ar' ? 'اشترِ ٢ والثالث مجانًا!' : 'BUY 2, GET 1 FREE',
-      subtitle: language === 'ar'
-        ? 'احتفل بشهر نوفمبر مع كولد برو سبيريت هب. اختر مشروباتك المفضلة واستمتع بزجاجة ثالثة علينا.'
-        : 'Celebrate November with SpiritHub Cold Brew. Pick your favorites and enjoy a third bottle on us.',
-      description: language === 'ar'
-        ? 'اشترِ ٢ والثالث مجانًا مع كولد برو سبيريت هب'
-        : 'Buy 2, get 1 free on SpiritHub Cold Brew',
-      stats: [
-        { value: '2+1', label: language === 'ar' ? 'عرض نوفمبر' : 'November Offer' },
-        { value: '12H+', label: language === 'ar' ? 'وقت التحضير' : 'Steep Time' },
-        { value: '0%', label: language === 'ar' ? 'حموضة' : 'Acidity' }
-      ],
-      features: [
-        language === 'ar' ? 'كولد برو ١ لتر و٢٠٠ مل' : 'COLD BREW 1L & 200ML',
-        language === 'ar' ? 'عرض لفترة محدودة' : 'LIMITED-TIME OFFER',
-        language === 'ar' ? 'خلال نوفمبر فقط' : 'NOVEMBER ONLY'
-      ],
-    },
-    {
       id: '2',
       image: '/images/slides/slide1.webp',
       title: language === 'ar' ? 'مرحباً بكم في محمصة سبيريت هب للقهوة المختصة' : 'WELCOME TO SPIRITHUB SPECIALTY COFFEE ROASTERY',

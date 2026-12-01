@@ -287,7 +287,6 @@ export const ProductDetailPage = () => {
   const [activeTab, setActiveTab] = useState<'description' | 'brewing'>('description');
   // Phone panel sections start collapsed; price, quantity and Add to Cart stay visible.
   const [isMobileInfoOpen, setIsMobileInfoOpen] = useState(false);
-  const [isMobileSizeOpen, setIsMobileSizeOpen] = useState(false);
   const [canReview, setCanReview] = useState<boolean | null>(null);
   const [reviewSubmitting, setReviewSubmitting] = useState(false);
   const [isReviewsDialogOpen, setIsReviewsDialogOpen] = useState(false);
@@ -1065,6 +1064,11 @@ export const ProductDetailPage = () => {
     add('altitude', isAr ? 'الارتفاع' : 'Altitude', product.altitude ? `${product.altitude} ${isAr ? 'م' : 'masl'}` : null);
     add('farm', isAr ? 'المزرعة' : 'Farm', isAr ? product.farmAr : product.farm);
     add('uses', isAr ? 'الاستخدامات' : 'Best for', isAr ? product.usesAr : product.uses, true);
+    if (isUfoDripProduct(product) || isCapsuleProduct(product)) {
+      add('pack', isAr ? 'العبوة' : 'Pack', isUfoDripProduct(product)
+        ? (isAr ? '7 أكياس تقطير فردية · علب قابلة لإعادة التدوير' : '7 single-serve drip filters · 100% recyclable boxes')
+        : (isAr ? '10 كبسولات قهوة · ألمنيوم قابل لإعادة التدوير' : '10 coffee capsules · 100% recyclable aluminium'), true);
+    }
   }
   const originalUnitPrice =
     selectedVariant?.price && selectedVariant.discountPrice && selectedVariant.discountPrice > 0 && selectedVariant.discountPrice < selectedVariant.price
@@ -2109,7 +2113,7 @@ export const ProductDetailPage = () => {
                           </div>
                         </div>
 
-                        {/* Mobile: one light panel under the photo (Starbucks-style). Details and size collapse; price, quantity and cart stay visible. */}
+                        {/* Mobile: one light panel under the photo. */}
                         <div className="lg:hidden isolate relative z-10 -mt-6 rounded-t-3xl bg-white/60 px-5 pt-5 pb-5 space-y-4 shadow-[0_-6px_24px_rgba(0,0,0,0.08)] ring-1 ring-white/60 backdrop-blur-xl backdrop-saturate-150">
                           {/* The desktop h1 is display:none here, so this is the page heading on phones (mobile-first indexing). */}
                           <div>
@@ -2177,58 +2181,36 @@ export const ProductDetailPage = () => {
                           ) : null}
 
                           {product.variants && product.variants.length > 0 ? (
-                            <div className="-mt-4 border-t border-stone-300/60">
-                              <button
-                                type="button"
-                                onClick={() => setIsMobileSizeOpen((open) => !open)}
-                                aria-expanded={isMobileSizeOpen}
-                                aria-controls="pdp-mobile-size"
-                                className="flex min-h-12 w-full items-center gap-3 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-600"
-                              >
-                                <span className="text-sm font-semibold text-stone-900">{chooseOptionLabel}</span>
-                                {selectedVariant ? (
-                                  <span className="ms-auto rounded-lg bg-[#6B4423] px-2.5 py-1 text-xs font-semibold text-white">
-                                    {resolveVariantLabel(selectedVariant, language, product)}
-                                  </span>
-                                ) : null}
-                                <ChevronDown aria-hidden="true" className={`size-4 shrink-0 text-stone-500 transition-transform duration-200 motion-reduce:transition-none ${selectedVariant ? '' : 'ms-auto'} ${isMobileSizeOpen ? 'rotate-180' : ''}`} />
-                              </button>
+                            <div className="-mt-4 flex min-h-12 items-center gap-3 border-t border-stone-300/60">
+                              <span className="shrink-0 text-sm font-semibold text-stone-900">{chooseOptionLabel}</span>
                               <div
-                                id="pdp-mobile-size"
-                                inert={!isMobileSizeOpen}
-                                className={`grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none ${isMobileSizeOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}
+                                role="group"
+                                aria-label={chooseOptionLabel}
+                                className="ms-auto flex min-w-0 items-center gap-1 overflow-x-auto py-0.5"
                               >
-                                <div className="overflow-hidden">
-                                  <div role="radiogroup" aria-label={chooseOptionLabel} className="flex flex-wrap gap-2 p-0.5 pb-3">
-                                    {product.variants.map((variant) => {
-                                      const isSelected = selectedVariant?.id === variant.id;
-                                      const variantOutOfStock = (variant.stockQuantity ?? 0) <= 0;
-                                      return (
-                                        <button
-                                          key={variant.id}
-                                          type="button"
-                                          role="radio"
-                                          aria-checked={isSelected}
-                                          onClick={() => setSelectedVariantId(variant.id)}
-                                          className={`h-11 min-w-14 rounded-xl border px-3.5 text-sm font-semibold transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 ${
-                                            isSelected
-                                              ? 'border-[#6B4423] bg-[#6B4423] text-white'
-                                              : 'border-stone-300 bg-white/70 text-stone-700'
-                                          } ${variantOutOfStock ? 'opacity-50 line-through' : ''}`}
-                                        >
-                                          {resolveVariantLabel(variant, language, product)}
-                                        </button>
-                                      );
-                                    })}
-                                  </div>
-                                  {isUfoDripProduct(product) || isCapsuleProduct(product) ? (
-                                    <p className="pb-3 text-xs text-stone-500">
-                                      {isUfoDripProduct(product)
-                                        ? (language === 'ar' ? '7 أكياس تقطير فردية · علب قابلة لإعادة التدوير' : '7 single-serve drip filters · 100% recyclable boxes')
-                                        : (language === 'ar' ? '10 كبسولات قهوة · ألمنيوم قابل لإعادة التدوير' : '10 coffee capsules · 100% recyclable aluminium')}
-                                    </p>
-                                  ) : null}
-                                </div>
+                                {product.variants.map((variant) => {
+                                  const isSelected = selectedVariant?.id === variant.id;
+                                  const variantOutOfStock = (variant.stockQuantity ?? 0) <= 0;
+                                  const label = resolveVariantLabel(variant, language, product);
+                                  return (
+                                    <button
+                                      key={variant.id}
+                                      type="button"
+                                      aria-pressed={isSelected}
+                                      aria-label={variantOutOfStock ? `${label} - ${unavailableLabel}` : label}
+                                      onClick={() => setSelectedVariantId(variant.id)}
+                                      className="grid h-11 min-w-11 shrink-0 place-items-center whitespace-nowrap rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-600"
+                                    >
+                                      <span className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors duration-150 motion-reduce:transition-none ${
+                                        isSelected
+                                          ? 'border-[#6B4423] bg-[#6B4423] text-white'
+                                          : 'border-stone-300 bg-white/70 text-stone-700'
+                                      } ${variantOutOfStock ? 'opacity-50 line-through' : ''}`}>
+                                        {label}
+                                      </span>
+                                    </button>
+                                  );
+                                })}
                               </div>
                             </div>
                           ) : null}

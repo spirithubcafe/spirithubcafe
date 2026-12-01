@@ -1,8 +1,7 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { motion, useReducedMotion } from 'motion/react';
 import { useApp } from '../../hooks/useApp';
-import { CoffeeBeansCanvas } from '../three/CoffeeBeansCanvas';
 import { homepageContainerClassName } from './homepageSectionSpacing';
 import { AnimatedIcon } from '@/components/icons/AnimatedIcon';
 
@@ -11,6 +10,61 @@ export const CoffeeSelectionSection: React.FC = () => {
   const location = useLocation();
   const reduceMotion = useReducedMotion();
   const regionPrefix = location.pathname.startsWith('/sa') ? '/sa' : '/om';
+  const sectionRef = useRef<HTMLElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    const section = sectionRef.current;
+    const video = videoRef.current;
+    if (!section || !video) return;
+
+    const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    let visible = false;
+
+    const syncPlayback = () => {
+      if (!visible || document.hidden || motionPreference.matches || connection?.saveData) {
+        video.pause();
+        return;
+      }
+      if (!video.getAttribute('src')) video.src = '/video/shutterstock.mp4';
+      void video.play().catch((error: unknown) => {
+        if (error instanceof DOMException && error.name === 'AbortError') return;
+        console.warn('Coffee selection video could not play:', error);
+      });
+    };
+
+    const updateVisibility = () => {
+      const bounds = section.getBoundingClientRect();
+      visible = bounds.top < window.innerHeight && bounds.bottom > 0;
+      syncPlayback();
+    };
+
+    const observer = 'IntersectionObserver' in window
+      ? new IntersectionObserver(([entry]) => {
+          visible = entry.isIntersecting;
+          syncPlayback();
+        })
+      : null;
+    if (observer) {
+      observer.observe(section);
+    } else {
+      window.addEventListener('scroll', updateVisibility, { passive: true });
+      window.addEventListener('resize', updateVisibility);
+      updateVisibility();
+    }
+    document.addEventListener('visibilitychange', syncPlayback);
+    motionPreference.addEventListener('change', syncPlayback);
+
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('scroll', updateVisibility);
+      window.removeEventListener('resize', updateVisibility);
+      document.removeEventListener('visibilitychange', syncPlayback);
+      motionPreference.removeEventListener('change', syncPlayback);
+      video.pause();
+    };
+  }, []);
 
   // Text rises gently into place; with reduced motion it is simply shown.
   const reveal = (delay: number) =>
@@ -24,25 +78,26 @@ export const CoffeeSelectionSection: React.FC = () => {
         };
 
   return (
-    <section className="relative isolate overflow-hidden bg-[#120a06] bg-[radial-gradient(ellipse_at_50%_40%,#4a2b18_0%,#22130b_45%,#0d0705_100%)]">
-      {/* Roasted coffee beans floating in 3D (progressive enhancement; the gradient is the fallback). */}
-      <CoffeeBeansCanvas />
+    <section ref={sectionRef} className="relative isolate overflow-hidden bg-[#120a06] bg-[radial-gradient(ellipse_at_50%_40%,#4a2b18_0%,#22130b_45%,#0d0705_100%)]">
+      <video
+        ref={videoRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+        poster="/images/about/specialty-coffee-beans-roastery-oman-spirithub-oman.webp"
+        muted
+        loop
+        playsInline
+        preload="none"
+        onError={() => console.warn('Coffee selection video failed to load.')}
+      />
 
-      {/* Vignette keeps the copy readable over the moving beans. */}
       <div
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(13,7,5,0.72)_0%,rgba(13,7,5,0.35)_45%,rgba(13,7,5,0.1)_75%)]"
+        className="pointer-events-none absolute inset-0 bg-black/60"
         aria-hidden="true"
       />
 
       <div className={homepageContainerClassName('relative z-10 py-24 sm:py-32')}>
         <div className="max-w-5xl mx-auto text-center text-white">
-          <motion.p
-            className={`mb-4 inline-flex items-center gap-2 text-[12px] font-semibold text-[#e3c196] ${language === 'ar' ? '' : 'uppercase tracking-[0.18em]'}`}
-            {...reveal(0)}
-          >
-            <span aria-hidden="true" className="size-1.5 rounded-full bg-[#c69c6d]" />
-            {language === 'ar' ? 'محمصة سبيريت هب' : 'SpiritHub Roastery'}
-          </motion.p>
           <motion.h2
             className={`mb-6 text-[34px] font-semibold leading-[1.1] sm:text-[56px] ${language === 'ar' ? '' : 'tracking-[-0.02em]'}`}
             {...reveal(0.06)}

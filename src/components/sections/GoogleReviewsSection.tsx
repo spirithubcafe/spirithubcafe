@@ -187,6 +187,7 @@ export const GoogleReviewsSection: React.FC = () => {
   }, []);
 
   const cards = useMemo(() => payload?.reviews ?? [], [payload]);
+  const hasWrittenReviews = cards.some((review) => typeof review.text === 'string' && review.text.trim().length > 0);
   const formattedRatingsCount = useMemo(() => {
     const count = payload?.userRatingsTotal ?? 0;
     if (!isArabic) return String(count);
@@ -230,6 +231,16 @@ export const GoogleReviewsSection: React.FC = () => {
           className="relative overflow-hidden rounded-3xl bg-stone-950 ring-1 ring-white/5 lg:min-h-[396px]"
           style={{ direction: isArabic ? 'rtl' : 'ltr' }}
         >
+          <img
+            src="/images/slides/rwanda-farm-spirithub-coffee.webp"
+            alt=""
+            width={2000}
+            height={1333}
+            loading="lazy"
+            decoding="async"
+            className={`pointer-events-none absolute inset-0 h-full w-full object-cover object-[18%_center] ${isArabic ? 'lg:-scale-x-100' : ''}`}
+          />
+          <div className="pointer-events-none absolute inset-0 bg-black/75" aria-hidden="true" />
 
           {/* One layout for loading and loaded: only data-dependent parts swap for
               same-size placeholders, so the section never resizes when reviews arrive. */}
@@ -296,31 +307,31 @@ export const GoogleReviewsSection: React.FC = () => {
               <div
                 className={`relative min-w-0 px-4 py-6 sm:px-6 sm:py-7 lg:ps-7 lg:pe-6 lg:py-6 xl:ps-[54px] ${isArabic ? 'reviews-rtl' : ''}`}
               >
-                <button
-                  type="button"
-                  onClick={() => scrollByPage('left')}
-                  disabled={!canScrollPrev}
-                  aria-label={isArabic ? 'التمرير لليسار' : 'Scroll left'}
-                  className="gr-nav gr-nav-left"
-                >
-                  <AnimatedIcon name="chevron-left" className="size-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => scrollByPage('right')}
-                  disabled={!canScrollNext}
-                  aria-label={isArabic ? 'التمرير لليمين' : 'Scroll right'}
-                  className="gr-nav gr-nav-right"
-                >
-                  <AnimatedIcon name="chevron-right" className="size-4" />
-                </button>
-
-                <div className="reviews-stage flex h-full flex-col justify-center">
-                  <div ref={emblaRef} className="reviews-viewport -mb-6 -mt-4 overflow-hidden pb-6 pt-4">
-                    <div className="reviews-rail flex items-stretch pb-1">
+                <div className="reviews-stage flex h-full min-h-[293px] flex-col justify-center lg:min-h-[309px] xl:min-h-[267px]">
+                  <div className="relative flow-root lg:static">
+                    <button
+                      type="button"
+                      onClick={() => scrollByPage('left')}
+                      disabled={!canScrollPrev}
+                      aria-label={isArabic ? 'التمرير لليسار' : 'Scroll left'}
+                      className={`gr-nav gr-nav-left ${!isLoading && !hasWrittenReviews ? 'gr-nav-compact' : ''}`}
+                    >
+                      <AnimatedIcon name="chevron-left" className="size-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => scrollByPage('right')}
+                      disabled={!canScrollNext}
+                      aria-label={isArabic ? 'التمرير لليمين' : 'Scroll right'}
+                      className={`gr-nav gr-nav-right ${!isLoading && !hasWrittenReviews ? 'gr-nav-compact' : ''}`}
+                    >
+                      <AnimatedIcon name="chevron-right" className="size-4" />
+                    </button>
+                    <div ref={emblaRef} className="reviews-viewport -mb-6 -mt-4 overflow-hidden pb-6 pt-4">
+                    <div className={`reviews-rail flex items-stretch pb-1 ${isLoading || hasWrittenReviews ? 'min-h-[258px] lg:min-h-[279px] xl:min-h-[237px]' : ''}`}>
                       {isLoading && Array.from({ length: 3 }).map((_, idx) => (
                         <div key={`review-skeleton-${idx}`} className="reviews-slide min-w-0 shrink-0" aria-hidden="true">
-                          <article className="review-card flex h-full flex-col rounded-xl border border-stone-100 bg-white p-5 lg:p-[18px] shadow-sm">
+                          <article className="review-card flex h-full flex-col rounded-xl border border-stone-100 bg-white/95 p-5 lg:p-[18px] shadow-sm">
                             <div className={`flex items-start gap-2.5 ${isArabic ? 'flex-row-reverse' : ''}`}>
                               <div className="-mt-1 w-9 shrink-0 font-serif text-[56px] font-bold leading-none text-[#d8c4a7] lg:w-8 lg:text-[48px]">
                                 “
@@ -353,24 +364,29 @@ export const GoogleReviewsSection: React.FC = () => {
                           (isArabic ? 'مراجعة على Google' : 'Google review');
 
                         const reviewLocation = getReviewLocation(review);
+                        const hasText = typeof review.text === 'string' && review.text.trim().length > 0;
 
                         return (
                           <div
                             key={`${review.authorName}-${review.time}-${index}`}
-                            className="reviews-slide min-w-0 shrink-0"
+                            className="reviews-slide flex min-w-0 shrink-0 items-center"
                           >
-                            <article className="review-card flex h-full flex-col rounded-xl border border-stone-100 bg-white p-5 lg:p-[18px] shadow-sm">
+                            <article className={`review-card flex w-full flex-col rounded-xl border border-stone-100 bg-white/95 p-5 lg:p-[18px] shadow-sm ${hasText ? 'h-full' : ''}`}>
                               <div className={`flex items-start gap-2.5 ${isArabic ? 'flex-row-reverse' : ''}`}>
-                                <div className="-mt-1 w-9 shrink-0 font-serif text-[56px] font-bold leading-none text-[#d8c4a7] lg:w-8 lg:text-[48px]" aria-hidden="true">
-                                  “
-                                </div>
+                                {hasText && (
+                                  <div className="-mt-1 w-9 shrink-0 font-serif text-[56px] font-bold leading-none text-[#d8c4a7] lg:w-8 lg:text-[48px]" aria-hidden="true">
+                                    “
+                                  </div>
+                                )}
                                 <div className="min-w-0 flex-1">
                                   <div className={`flex pt-1 ${isArabic ? 'justify-end' : ''}`}>
                                     <StarRow rating={review.rating} size={14} />
                                   </div>
-                                  <div className="mt-3 min-h-[124px] lg:min-h-[158px] xl:min-h-[116px]">
-                                    <ReviewText text={review.text} isArabic={isArabic} />
-                                  </div>
+                                  {hasText && (
+                                    <div className="mt-3 min-h-[124px] lg:min-h-[158px] xl:min-h-[116px]">
+                                      <ReviewText text={review.text} isArabic={isArabic} />
+                                    </div>
+                                  )}
                                 </div>
                               </div>
 
@@ -380,9 +396,9 @@ export const GoogleReviewsSection: React.FC = () => {
                                 </div>
                                 <div className="min-w-0">
                                   <h3 className="truncate text-[14px] font-semibold text-[#2B211B]">{review.authorName}</h3>
-                                  <p className="mt-1 text-xs text-[#8B7B6B]">{displayDate}</p>
+                                  <p className="mt-1 text-xs text-[#6f6053]">{displayDate}</p>
                                   {reviewLocation ? (
-                                    <div className={`mt-1.5 flex items-center gap-1.5 text-[12px] text-[#8B7B6B] ${isArabic ? 'justify-end' : ''}`}>
+                                    <div className={`mt-1.5 flex items-center gap-1.5 text-[12px] text-[#6f6053] ${isArabic ? 'justify-end' : ''}`}>
                                       <MapPin className="h-3.5 w-3.5 shrink-0 text-[#C99A3D]" />
                                       <span>{reviewLocation}</span>
                                     </div>
@@ -395,9 +411,10 @@ export const GoogleReviewsSection: React.FC = () => {
                       })}
                     </div>
                   </div>
+                  </div>
 
                   {/* Always reserves the dots row; snaps are only known after Embla measures. */}
-                  <div className="mt-[23px] lg:mt-[18px] flex h-2 items-center justify-center gap-2">
+                  <div className="mt-[23px] flex h-2 items-center justify-center gap-2 lg:mt-[18px]">
                       {scrollSnaps.length > 1 && scrollSnaps.map((_, index) => (
                         <button
                           key={`review-dot-${index}`}
@@ -449,6 +466,7 @@ export const GoogleReviewsSection: React.FC = () => {
           display: inline-flex;
           height: 42px;
           width: 42px;
+          flex-shrink: 0;
           align-items: center;
           justify-content: center;
           border-radius: 999px;
@@ -479,15 +497,9 @@ export const GoogleReviewsSection: React.FC = () => {
           right: 10px;
         }
 
-        @media (max-width: 1023px) {
-          .gr-nav {
-            top: auto;
-            bottom: 7px;
-            transform: none;
-          }
-
-          .gr-nav:not(:disabled):hover {
-            transform: scale(1.04);
+        @media (min-width: 1024px) {
+          .gr-nav-compact {
+            top: calc(50% - 15px);
           }
         }
 
@@ -502,9 +514,8 @@ export const GoogleReviewsSection: React.FC = () => {
           }
 
           .gr-nav {
-            height: 34px;
-            width: 34px;
-            bottom: 11px;
+            height: 44px;
+            width: 44px;
           }
         }
 
