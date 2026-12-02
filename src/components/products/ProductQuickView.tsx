@@ -25,6 +25,7 @@ import { productService } from '../../services/productService';
 import { productReviewService } from '../../services/productReviewService';
 import { toast } from 'sonner';
 import { getVariantStock, clampQuantity } from '../../lib/stockUtils';
+import { getCapsulePackCopy } from '../../lib/capsulePack';
 import { personalizationService } from '../../services/personalizationService';
 
 interface ProductQuickViewProps {
@@ -205,7 +206,7 @@ export const ProductQuickView: React.FC<ProductQuickViewProps> = ({
       return '7 PCS';
     }
     if (isCapsuleProduct(fullProduct)) {
-      return isArabic ? '10 كبسولات' : '10 PCS';
+      return getCapsulePackCopy(variant, isArabic).label;
     }
     // Display "1kg" instead of "1000g" for better UX, but keep actual weight as 1000g for Aramex
     if (variant.weight && variant.weightUnit) {
@@ -342,7 +343,7 @@ export const ProductQuickView: React.FC<ProductQuickViewProps> = ({
     if (isUfoDripProduct(fullProduct) || isCapsuleProduct(fullProduct)) {
       add('pack', isArabic ? 'العبوة' : 'Pack', isUfoDripProduct(fullProduct)
         ? (isArabic ? '7 أكياس تقطير فردية · علب قابلة لإعادة التدوير' : '7 single-serve drip filters · 100% recyclable boxes')
-        : (isArabic ? '10 كبسولات قهوة · ألمنيوم قابل لإعادة التدوير' : '10 coffee capsules · 100% recyclable aluminium'), true);
+        : getCapsulePackCopy(selectedVariant, isArabic).packFact, true);
     }
   }
   const chooseSizeLabel = isArabic ? 'اختر الحجم' : 'Choose size';
@@ -967,7 +968,7 @@ export const ProductQuickView: React.FC<ProductQuickViewProps> = ({
                                 </span>
                               ) : isCapsule ? (
                                 <span className="text-[10px] text-white/80">
-                                  {isArabic ? '(10 كبسولات قهوة)' : '(10 coffee capsules)'}
+                                  {getCapsulePackCopy(variant, isArabic).subtitle}
                                 </span>
                               ) : null}
                               {!hideVariantPrice && (

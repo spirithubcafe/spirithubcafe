@@ -46,6 +46,7 @@ import { ProductTagBadge } from '../components/shop/ProductTagBadge';
 import { ProductViewers } from '../components/ui/LiveVisitors';
 import { toast } from 'sonner';
 import { getVariantStock, clampQuantity } from '../lib/stockUtils';
+import { getCapsulePackCopy } from '../lib/capsulePack';
 import { safeStorage } from '../lib/safeStorage';
 import { formatPrice, getRegionFromPath } from '../lib/regionUtils';
 import { OmaniRialPrice } from '../components/ui/OmaniRialPrice';
@@ -177,7 +178,7 @@ const resolveVariantLabel = (variant: ProductVariant, language: string, product?
     return '7 PCS';
   }
   if (isCapsuleProduct(product)) {
-    return language === 'ar' ? '10 كبسولات' : '10 PCS';
+    return getCapsulePackCopy(variant, language === 'ar').label;
   }
   // Display "1kg" instead of "1000g" for better UX, but keep actual weight as 1000g for Aramex
   let weightLabel: string | undefined;
@@ -1067,7 +1068,7 @@ export const ProductDetailPage = () => {
     if (isUfoDripProduct(product) || isCapsuleProduct(product)) {
       add('pack', isAr ? 'العبوة' : 'Pack', isUfoDripProduct(product)
         ? (isAr ? '7 أكياس تقطير فردية · علب قابلة لإعادة التدوير' : '7 single-serve drip filters · 100% recyclable boxes')
-        : (isAr ? '10 كبسولات قهوة · ألمنيوم قابل لإعادة التدوير' : '10 coffee capsules · 100% recyclable aluminium'), true);
+        : getCapsulePackCopy(selectedVariant, isAr).packFact, true);
     }
   }
   const originalUnitPrice =
@@ -1997,7 +1998,7 @@ export const ProductDetailPage = () => {
                                           </span>
                                         ) : isCapsule ? (
                                           <span className="text-[10px] md:text-[11px] text-white/80">
-                                            {language === 'ar' ? '(10 كبسولات قهوة)' : '(10 coffee capsules)'}
+                                            {getCapsulePackCopy(variant, language === 'ar').subtitle}
                                           </span>
                                         ) : null}
                                         {!hideVariantPrice && (
