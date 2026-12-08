@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { motion, useReducedMotion } from 'motion/react';
 import { useApp } from '../../hooks/useApp';
@@ -12,6 +12,7 @@ export const CoffeeSelectionSection: React.FC = () => {
   const regionPrefix = location.pathname.startsWith('/sa') ? '/sa' : '/om';
   const sectionRef = useRef<HTMLElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const [videoPlaying, setVideoPlaying] = useState(false);
 
   useEffect(() => {
     const section = sectionRef.current;
@@ -79,15 +80,24 @@ export const CoffeeSelectionSection: React.FC = () => {
 
   return (
     <section ref={sectionRef} className="relative isolate overflow-hidden bg-[#120a06] bg-[radial-gradient(ellipse_at_50%_40%,#4a2b18_0%,#22130b_45%,#0d0705_100%)]">
+      {/* Static poster for reduced-motion users, who never get the video. */}
+      <img
+        src="/images/about/specialty-coffee-beans-roastery-oman-spirithub-oman.webp"
+        alt=""
+        aria-hidden="true"
+        decoding="async"
+        className="pointer-events-none absolute inset-0 hidden h-full w-full object-cover motion-reduce:block"
+      />
+      {/* Fades in over the gradient once playback starts. */}
       <video
         ref={videoRef}
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 h-full w-full object-cover"
-        poster="/images/about/specialty-coffee-beans-roastery-oman-spirithub-oman.webp"
+        className={`pointer-events-none absolute inset-0 h-full w-full object-cover transition-opacity duration-700 motion-reduce:transition-none ${videoPlaying ? 'opacity-100' : 'opacity-0'}`}
         muted
         loop
         playsInline
         preload="none"
+        onPlaying={() => setVideoPlaying(true)}
         onError={() => console.warn('Coffee selection video failed to load.')}
       />
 
