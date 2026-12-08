@@ -369,9 +369,9 @@ export const GoogleReviewsSection: React.FC = () => {
                         return (
                           <div
                             key={`${review.authorName}-${review.time}-${index}`}
-                            className="reviews-slide flex min-w-0 shrink-0 items-center"
+                            className="reviews-slide flex min-w-0 shrink-0 items-stretch"
                           >
-                            <article className={`review-card flex w-full flex-col rounded-xl border border-stone-100 bg-white/95 p-5 lg:p-[18px] shadow-sm ${hasText ? 'h-full' : ''}`}>
+                            <article className={`review-card flex w-full flex-col rounded-xl border border-stone-100 bg-white/95 p-5 lg:p-[18px] shadow-sm h-full`}>
                               <div className={`flex items-start gap-2.5 ${isArabic ? 'flex-row-reverse' : ''}`}>
                                 {hasText && (
                                   <div className="-mt-1 w-9 shrink-0 font-serif text-[56px] font-bold leading-none text-[#d8c4a7] lg:w-8 lg:text-[48px]" aria-hidden="true">
