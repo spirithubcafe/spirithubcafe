@@ -311,7 +311,11 @@ export interface LabelBox {
   weightGrams?: number | null;
 }
 
+export type BoxLabelSize = '100x100' | '100x150';
+
 export interface BuildLabelsInput {
+  /** Square thermal stock is the default; the longer format is optional. */
+  labelSize?: BoxLabelSize;
   labels: WholesalePackingLabel;
   boxes: readonly LabelBox[];
   totalBoxes: number;
@@ -320,39 +324,47 @@ export interface BuildLabelsInput {
   isArabic?: boolean;
 }
 
-const LABEL_CSS = `
-@page { size: 100mm 150mm; margin: 0; }
+const labelCss = (size: BoxLabelSize): string => {
+  const height = size === '100x150' ? 150 : 100;
+  return `
+@page { size: 100mm ${height}mm; margin: 0; }
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; background: #fff; color: #000; }
 body { font-family: Arial, Helvetica, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-.label { width: 100mm; height: 150mm; padding: 4mm; overflow: hidden; display: flex; flex-direction: column; gap: 1.5mm;
+.label { width: 100mm; height: ${height}mm; padding: 3mm; display: flex; flex-direction: column; gap: 1.3mm;
   page-break-after: always; break-after: page; page-break-inside: avoid; break-inside: avoid; direction: ltr; text-align: left; }
 .label:last-of-type { page-break-after: auto; break-after: auto; }
-.brand { flex: 0 0 auto; display: flex; justify-content: space-between; align-items: center; gap: 2mm; border-bottom: 0.6mm solid #000; padding-bottom: 1.5mm; }
-.brand-name { font-size: 13pt; font-weight: 800; white-space: nowrap; }
-.order { font-size: 9pt; font-weight: 700; text-align: right; overflow-wrap: anywhere; min-width: 0; }
-.box-count { flex: 0 0 auto; font-size: 22pt; font-weight: 900; text-align: center; line-height: 1.05; }
-.code-row { flex: 0 0 auto; display: flex; align-items: center; gap: 3mm; border: 0.5mm solid #000; padding: 1.5mm; }
-.qr { width: 32mm; height: 32mm; flex: 0 0 32mm; }
+.brand { flex: 0 0 auto; display: flex; justify-content: space-between; align-items: center; gap: 2mm; border-bottom: 0.5mm solid #000; padding-bottom: 1mm; }
+.brand-name { font-size: 12pt; font-weight: 800; white-space: nowrap; }
+.order { font-size: 8.5pt; font-weight: 700; text-align: right; overflow-wrap: anywhere; min-width: 0; }
+.box-count { flex: 0 0 auto; font-size: 21pt; font-weight: 900; text-align: center; line-height: 1.05; }
+.destination { flex: 0 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) 30mm; gap: 2mm; align-items: start; border-top: 0.35mm solid #000; padding-top: 1.5mm; }
+.recipient { min-width: 0; display: flex; flex-direction: column; gap: 1mm; }
+.code-row { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 0.8mm; }
+.qr { width: 28mm; height: 28mm; flex: 0 0 auto; }
 .qr svg { width: 100%; height: 100%; display: block; }
-.code { font-family: "Courier New", Courier, monospace; font-size: 14pt; font-weight: 800; word-break: break-all; overflow-wrap: anywhere; line-height: 1.15; min-width: 0; }
-.section { flex: 0 1 auto; min-height: 0; overflow: hidden; font-size: 9.5pt; line-height: 1.2; overflow-wrap: anywhere; word-break: break-word; }
-.k { font-size: 7pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.2mm; }
-.v { font-size: 10.5pt; font-weight: 700; }
-.clamp2, .addr { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
-.clamp2 { -webkit-line-clamp: 2; line-clamp: 2; }
-.addr { -webkit-line-clamp: 3; line-clamp: 3; }
-.meta { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 1mm 4mm; font-size: 9.5pt; }
+.code { width: 100%; font-family: "Courier New", Courier, monospace; font-size: 8pt; font-weight: 800; overflow-wrap: anywhere; line-height: 1.1; text-align: center; }
+.section { flex: 0 0 auto; min-width: 0; font-size: 9pt; line-height: 1.15; overflow-wrap: anywhere; }
+.k { font-size: 7pt; font-weight: 700; text-transform: uppercase; }
+.v { font-size: 10pt; font-weight: 700; white-space: pre-wrap; text-align: start; }
+.meta { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 1mm 3mm; font-size: 9pt; line-height: 1.15; border-top: 0.35mm solid #000; padding-top: 1mm; overflow-wrap: anywhere; }
 .meta b { font-weight: 800; }
-.spacer { flex: 1 1 auto; }
-.sender { flex: 0 0 auto; border-top: 0.4mm solid #000; padding-top: 1.5mm; font-size: 9pt; font-weight: 700; }
+.spacer { flex: 1 1 0; min-height: 0; }
+.sender { flex: 0 0 auto; border-top: 0.35mm solid #000; padding-top: 1mm; font-size: 8pt; font-weight: 700; overflow-wrap: anywhere; }
 .ar { direction: rtl; unicode-bidi: isolate; font-weight: 400; }
+.label[data-density="compact"] { gap: 0.8mm; }
+.label[data-density="compact"] .recipient { gap: 0.6mm; }
+.label[data-density="compact"] .v { font-size: 8.5pt; line-height: 1.1; }
+.label[data-density="compact"] .box-count { font-size: 18pt; }
+.label[data-density="compact"] .qr { width: 25mm; height: 25mm; }
+.label[data-density="compact"] .meta { font-size: 8pt; }
 `;
+};
 
-const line = (key: string, value: string | null | undefined, extraClass = ''): string => {
+const line = (key: string, value: string | null | undefined): string => {
   const trimmed = (value ?? '').trim();
   if (!trimmed) return '';
-  return `<div class="section"><div class="k">${escapeHtml(key)}</div><div class="v ${extraClass}">${escapeHtml(trimmed)}</div></div>`;
+  return `<div class="section"><div class="k">${escapeHtml(key)}</div><div class="v" dir="auto">${escapeHtml(trimmed)}</div></div>`;
 };
 
 const renderLabel = (input: BuildLabelsInput, box: LabelBox): string => {
@@ -375,18 +387,19 @@ const renderLabel = (input: BuildLabelsInput, box: LabelBox): string => {
   return `<section class="label">
 <div class="brand"><div class="brand-name">SpiritHub Roastery</div><div class="order">Wholesale order #${escapeHtml(labels.orderNumber)}</div></div>
 <div class="box-count">Box ${escapeHtml(box.boxNumber)} of ${escapeHtml(totalBoxes)}${isArabic ? `<div class="ar" style="font-size:12pt">صندوق ${escapeHtml(box.boxNumber)} من ${escapeHtml(totalBoxes)}</div>` : ''}</div>
-<div class="code-row"><div class="qr">${qrSvgByCode[code] ?? qrSvgByCode[box.code] ?? ''}</div><div class="code">${escapeHtml(code)}</div></div>
-${line('Recipient', labels.recipientName, 'clamp2')}
+<div class="destination"><div class="recipient">
+${line('Recipient', labels.recipientName)}
 ${line('Phone', labels.recipientPhone)}
-${line('Café / Customer', cafeOrCustomer, 'clamp2')}
-${line('Delivery address', address, 'addr')}
+${line('Café / Customer', cafeOrCustomer)}
+</div><div class="code-row"><div class="qr">${qrSvgByCode[code] ?? qrSvgByCode[box.code] ?? ''}</div><div class="code">${escapeHtml(code)}</div></div></div>
+${line('Delivery address', address)}
 ${meta ? `<div class="meta">${meta}</div>` : ''}
 <div class="spacer"></div>
 <div class="sender">Sender: ${escapeHtml((labels.sender ?? '').trim() || 'SpiritHub Roastery, Oman')}</div>
 </section>`;
 };
 
-/** Full printable HTML document: one 100mm x 150mm page per box. Only shipping data is rendered (no prices, payment, email or notes). */
+/** Full printable HTML document: one page per box (100mm x 100mm by default). Only shipping data is rendered (no prices, payment, email or notes). */
 export const buildLabelsHtml = (input: BuildLabelsInput): string => {
   const title = `Box labels - ${input.labels.orderNumber}`;
   const body = input.boxes.map((box) => renderLabel(input, box)).join('\n');
@@ -395,7 +408,7 @@ export const buildLabelsHtml = (input: BuildLabelsInput): string => {
 <head>
 <meta charset="utf-8" />
 <title>${escapeHtml(title)}</title>
-<style>${LABEL_CSS}</style>
+<style>${labelCss(input.labelSize ?? '100x100')}</style>
 </head>
 <body>
 ${body}
