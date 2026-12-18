@@ -12,6 +12,8 @@ import App from './App.tsx'
 import type { ShopRouteComponents } from './App';
 import type { ProductsSsrBootstrap } from './lib/productTransform';
 import { readShopBootstrap } from './lib/shopBootstrap';
+import { MOBILE_BOTTOM_NAV_MEDIA_QUERY, MobileBottomNav } from './components/layout/lazyMobileBottomNav';
+import { isHomePagePath, preloadHomePageSections } from './pages/homePageSections';
 
 const rootElement = document.getElementById('root')!;
 const CHUNK_RELOAD_GUARD_KEY = 'spirithub_chunk_reload_once';
@@ -87,11 +89,24 @@ if (typeof window !== 'undefined') {
 
 }
 
+// Load the server-rendered lazy components before hydrating, for the same reason
+// as the shop route below (see lib/lazyWithPreload.ts). A chunk that fails here
+// still hydrates: the component then loads through React.lazy as before.
+const preloadServerRenderedChunks = (): Promise<unknown> => {
+  const loads: Promise<unknown>[] = [];
+  if (window.matchMedia(MOBILE_BOTTOM_NAV_MEDIA_QUERY).matches) loads.push(MobileBottomNav.preload());
+  if (isHomePagePath(window.location.pathname)) loads.push(preloadHomePageSections());
+  return Promise.allSettled(loads);
+};
+
 const mountApp = async () => {
+  const hydrating = rootElement.hasChildNodes();
+  // Started first so these download in parallel with the shop route below.
+  const serverRenderedChunks = hydrating ? preloadServerRenderedChunks() : undefined;
   const shopRoutes: ShopRouteComponents = {};
   // Warm only the SSR shop route before hydration, so early provider updates
   // cannot replace its visible snapshot with the lazy-route fallback.
-  if (rootElement.hasChildNodes() && productsBootstrap?.shop) {
+  if (hydrating && productsBootstrap?.shop) {
     if (productsBootstrap.shop.categorySlug) {
       shopRoutes.category = (await import('./pages/Shop/ShopCategoryPage')).default;
     } else {
@@ -99,7 +114,8 @@ const mountApp = async () => {
     }
   }
 
-  if (rootElement.hasChildNodes()) {
+  if (hydrating) {
+    await serverRenderedChunks;
     hydrateRoot(
       rootElement,
       <StrictMode>

@@ -12,6 +12,7 @@ import { RegionRedirect } from './components/layout/RegionRedirect';
 import { Footer, SbcCredit } from './components/layout/Footer';
 import { AnnouncementBar } from './components/layout/AnnouncementBar';
 import { PageHeader } from './components/layout/PageHeader';
+import { MobileBottomNav } from './components/layout/lazyMobileBottomNav';
 import HomePage from './pages/HomePage';
 import { ErrorBoundary, RouteErrorBoundary } from './components/pages/ErrorBoundary';
 import { RequireAuth } from './components/auth/RequireAuth';
@@ -67,7 +68,6 @@ export interface ShopRouteComponents {
   category?: ComponentType;
 }
 const NotFound = lazy(() => import('./components/pages/NotFound').then((m) => ({ default: m.NotFound })));
-const MobileBottomNav = lazy(() => import('./components/layout/MobileBottomNav').then((m) => ({ default: m.MobileBottomNav })));
 const CartDrawer = lazy(() => import('./components/cart/CartDrawer').then((m) => ({ default: m.CartDrawer })));
 const ChatBot = lazy(() => import('./components/chatbot/ChatBot').then((m) => ({ default: m.ChatBot })));
 const MarketingCampaignHost = lazy(() => import('./components/marketing/MarketingCampaignHost'));

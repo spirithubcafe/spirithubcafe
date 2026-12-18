@@ -6,9 +6,8 @@ import { TrustBadgesBar } from '../components/sections/TrustBadgesBar';
 import { Seo } from '../components/seo/Seo';
 import { useApp } from '../hooks/useApp';
 import { homepageContainerClassName, homepageSectionClassName } from '../components/sections/homepageSectionSpacing';
+import { CuratedBundlesSection, CustomBundleBuilder } from './homePageSections';
 
-const CustomBundleBuilder = lazy(() => import('@/components/CustomBundleBuilder').then((m) => ({ default: m.CustomBundleBuilder })));
-const CuratedBundlesSection = lazy(() => import('../components/sections/CuratedBundlesSection').then((m) => ({ default: m.CuratedBundlesSection })));
 const BestSellers = lazy(() => import('@/components/sections/BestSellers').then((m) => ({ default: m.BestSellers })));
 const SustainabilitySection = lazy(() => import('../components/sections/SustainabilitySection').then((m) => ({ default: m.SustainabilitySection })));
 const FeaturedProducts = lazy(() => import('../components/sections/FeaturedProducts').then((m) => ({ default: m.FeaturedProducts })));
@@ -24,6 +23,18 @@ const SHOW_EDITORIAL_CONTENT = import.meta.env.VITE_SHOW_HOME_EDITORIAL === 'tru
 // anchoring). Viewport-relative and kept below one screen so nothing mounts during
 // the initial load, preserving the deferred-loading mobile performance budget.
 const DEFERRED_SECTION_ROOT_MARGIN = '0px 0px 75% 0px';
+// Height each deferred group takes once mounted, measured per breakpoint in EN and
+// AR at 360-1440px (the section skeletons match the loaded sections). Reserving it
+// keeps the page at its final length before they mount: the old 60vh/40vh boxes
+// left it ~4,800px short on phones, so a quick flick reached the footer and the
+// groups then mounted above it, pushing the view away (CLS ~1 without scroll
+// anchoring, as on iOS).
+const PRODUCT_SECTIONS_SPACE = 'h-[4000px] sm:h-[5200px] md:h-[4000px] lg:h-[2300px] xl:h-[2420px]';
+const CAROUSEL_SECTIONS_SPACE = 'h-[1550px] sm:h-[1850px] md:h-[1830px] lg:h-[1590px] xl:h-[1620px]';
+// Fallbacks of the two server-rendered sections: first loads hydrate them directly
+// (see homePageSections.ts), so these only show on client-side navigation.
+const BUNDLE_BUILDER_SPACE = 'h-[444px] sm:h-[440px] md:h-[380px] lg:h-[320px] xl:h-[306px]';
+const CURATED_BUNDLES_SPACE = 'h-[850px] sm:h-[1120px] md:h-[1260px] lg:h-[630px] xl:h-[655px]';
 
 interface HomePageProps {
   showProductSections: boolean;
@@ -319,39 +330,39 @@ const HomePage: React.FC<HomePageProps> = ({
 
       <section className={homepageSectionClassName('bg-white')}>
         <div className={homepageContainerClassName()}>
-          <Suspense fallback={<div className="h-24" aria-hidden="true" />}>
+          <Suspense fallback={<div className={BUNDLE_BUILDER_SPACE} aria-hidden="true" />}>
             <CustomBundleBuilder />
           </Suspense>
         </div>
       </section>
 
-      <Suspense fallback={<div className="min-h-[40vh]" aria-hidden="true" />}>
+      <Suspense fallback={<div className={CURATED_BUNDLES_SPACE} aria-hidden="true" />}>
         <CuratedBundlesSection />
       </Suspense>
 
       <div ref={productLoadRef}>
         {showProductSections ? (
-          <Suspense fallback={<div className="min-h-[60vh]" aria-hidden="true" />}>
+          <Suspense fallback={<div className={PRODUCT_SECTIONS_SPACE} aria-hidden="true" />}>
             <BestSellers />
             <SustainabilitySection />
             <FeaturedProducts />
             <CoffeeSelectionSection />
           </Suspense>
         ) : (
-          <div className="min-h-[60vh]" aria-hidden="true" />
+          <div className={PRODUCT_SECTIONS_SPACE} aria-hidden="true" />
         )}
       </div>
 
       <div ref={carouselLoadRef}>
         {showCarouselSections ? (
-          <Suspense fallback={<div className="min-h-[60vh]" aria-hidden="true" />}>
+          <Suspense fallback={<div className={CAROUSEL_SECTIONS_SPACE} aria-hidden="true" />}>
             <UnifiedCategoriesSection />
             <GoogleReviewsSection />
             <ProducerHomepageSection />
             <InstagramSection />
           </Suspense>
         ) : (
-          <div className="min-h-[40vh]" aria-hidden="true" />
+          <div className={CAROUSEL_SECTIONS_SPACE} aria-hidden="true" />
         )}
       </div>
 

@@ -16,6 +16,7 @@
     "test:wholesale-packing": "node --experimental-strip-types --test src/lib/wholesalePacking.test.ts",
     "test:instagram": "node --experimental-strip-types --test src/lib/instagramFeed.test.ts",
     "test:custom-bundle": "node --experimental-strip-types --test src/lib/customBundle.test.ts",
+    "test:lazy-preload": "node --experimental-strip-types --test src/lib/lazyWithPreload.test.ts",
     "test:bundle-admin": "node --experimental-strip-types --test src/lib/bundleAdminUtils.test.ts",
     "test:products-resilience": "node --experimental-strip-types --test src/lib/productFetchRetry.test.ts src/lib/productsPageState.test.ts",
     "test:products-ssr": "node --experimental-strip-types --test src/lib/productTransform.test.ts",
