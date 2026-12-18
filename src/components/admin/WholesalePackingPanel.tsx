@@ -47,6 +47,7 @@ import {
   setDraftCourier,
   setDraftItemQuantity,
   summarizeAllocation,
+  type BoxLabelSize,
   type LabelBox,
   type PackingDraft,
 } from '../../lib/wholesalePacking';
@@ -141,6 +142,21 @@ window.addEventListener('load', function () {
 });
 </script>`;
 
+/** Fit without truncating recipient or address information; abort if even compact text cannot fit. */
+const fitPrintLabels = (doc: Document): boolean => {
+  const labels = Array.from(doc.querySelectorAll<HTMLElement>('.label'));
+  const overflows = (label: HTMLElement): boolean => {
+    const bottom = label.getBoundingClientRect().bottom;
+    const last = label.lastElementChild?.getBoundingClientRect().bottom ?? bottom;
+    return label.scrollHeight > label.clientHeight + 1 || label.scrollWidth > label.clientWidth + 1 ||
+      last > bottom - 3 * 96 / 25.4 + 1;
+  };
+  for (const label of labels) {
+    if (overflows(label)) label.dataset.density = 'compact';
+  }
+  return labels.length > 0 && !labels.some(overflows);
+};
+
 /** Renders each QR code into a detached DOM node and returns the <svg> markup (avoids bundling react-dom/server). */
 const renderQrSvgs = (codes: string[]): Record<string, string> => {
   const container = document.createElement('div');
@@ -200,6 +216,7 @@ export const WholesalePackingPanel: React.FC<WholesalePackingPanelProps> = ({
   const [draft, setDraft] = useState<PackingDraft>(() => buildDraftFromPlan(null));
   const [dirty, setDirty] = useState(false);
   const [boxCountInput, setBoxCountInput] = useState('1');
+  const [labelSize, setLabelSize] = useState<BoxLabelSize>('100x100');
   const [scanInput, setScanInput] = useState('');
   const scanRef = useRef<HTMLInputElement>(null);
 
@@ -417,12 +434,23 @@ export const WholesalePackingPanel: React.FC<WholesalePackingPanelProps> = ({
         boxes: labelBoxes,
         totalBoxes: plan?.boxes.length ?? boxes.length,
         qrSvgByCode,
+        labelSize,
         isArabic,
       });
       if (popup.closed) return;
       popup.document.open();
       popup.document.write(html.replace('</body>', `${PRINT_SCRIPT}</body>`));
       popup.document.close();
+      if (!fitPrintLabels(popup.document)) {
+        popup.close();
+        const message = t(
+          'The delivery details do not fit this label size. Choose a larger label or correct the details before printing.',
+          'لا تتناسب تفاصيل التسليم مع حجم الملصق. اختر ملصقاً أكبر أو صحح التفاصيل قبل الطباعة.'
+        );
+        setActionError(message);
+        toast.error(message);
+        return;
+      }
     } catch (err) {
       try {
         popup.close();
@@ -720,6 +748,19 @@ export const WholesalePackingPanel: React.FC<WholesalePackingPanelProps> = ({
 
         {plan ? (
           <>
+            <div className="space-y-1 sm:max-w-xs">
+              <Label>{t('Label size', 'حجم الملصق')}</Label>
+              <Select value={labelSize} disabled={busy} onValueChange={(value) => setLabelSize(value === '100x150' ? '100x150' : '100x100')}>
+                <SelectTrigger aria-label={t('Label size', 'حجم الملصق')}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="100x100">{t('100 × 100 mm (square)', '100 × 100 مم (مربع)')}</SelectItem>
+                  <SelectItem value="100x150">{t('100 × 150 mm', '100 × 150 مم')}</SelectItem>
+                </SelectContent>
+              </Select>
+              <div className="text-xs text-muted-foreground">{t('Select matching paper size and 100% scale in the printer dialog.', 'اختر حجم الورق المطابق ومقياس 100٪ في نافذة الطباعة.')}</div>
+            </div>
             {/* Plan summary */}
             <div className="rounded-lg border p-3 space-y-3">
               <div className="flex flex-wrap items-center gap-2">

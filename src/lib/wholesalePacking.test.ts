@@ -177,7 +177,7 @@ test('qrValueForBox returns only the trimmed box code', () => {
   assert.equal(qrValueForBox('  WS1001-B02-7XK9 '), 'WS1001-B02-7XK9');
 });
 
-test('buildLabelsHtml renders one 100x150mm page per box with shipping data only', () => {
+test('buildLabelsHtml renders one 100x100mm page per box by default with shipping data only', () => {
   const html = buildLabelsHtml({
     labels: LABEL,
     boxes: [
@@ -188,7 +188,7 @@ test('buildLabelsHtml renders one 100x150mm page per box with shipping data only
     totalBoxes: 3,
     qrSvgByCode: { 'CODE-2': '<svg data-qr="CODE-2"></svg>' },
   });
-  assert.match(html, /@page\s*\{\s*size:\s*100mm 150mm;\s*margin:\s*0;?\s*\}/);
+  assert.match(html, /@page\s*\{\s*size:\s*100mm 100mm;\s*margin:\s*0;?\s*\}/);
   assert.match(html, /html, body \{ margin: 0;/);
   assert.equal(html.match(/<section class="label">/g)?.length, 3);
   assert.ok(html.includes('Box 2 of 3'));
@@ -249,4 +249,34 @@ test('reprinting a single box produces exactly one label with the same code', ()
   assert.ok(html.includes('Box 2 of 3'));
   assert.ok(html.includes('WS1001-B02'));
   assert.ok(html.includes('0.90 kg'));
+});
+
+test('buildLabelsHtml allows the optional 100x150mm label size', () => {
+  const html = buildLabelsHtml({
+    labels: LABEL,
+    boxes: [{ code: 'CODE-1', boxNumber: 1, weightGrams: 2500 }],
+    totalBoxes: 3,
+    qrSvgByCode: {},
+    labelSize: '100x150',
+  });
+  assert.match(html, /@page\s*\{\s*size:\s*100mm 150mm;\s*margin:\s*0;?\s*\}/);
+  assert.match(html, /width: 100mm; height: 150mm; padding: 3mm/);
+  assert.ok(html.includes('Box 1 of 3'));
+  assert.ok(html.includes('CODE-1'));
+});
+
+test('square labels use full address and support Arabic recipient text without line clamps', () => {
+  const address = 'شارع طويل، المبنى ١٢، الطابق الثالث، بجوار المدخل الرئيسي';
+  const html = buildLabelsHtml({
+    labels: { ...LABEL, address, recipientName: 'أحمد محمد' },
+    boxes: [{ code: 'CODE-1', boxNumber: 1 }],
+    totalBoxes: 1,
+    qrSvgByCode: {},
+    isArabic: true,
+  });
+  assert.match(html, /width: 100mm; height: 100mm; padding: 3mm/);
+  assert.ok(html.includes(address));
+  assert.ok(html.includes('أحمد محمد'));
+  assert.ok(html.includes('dir="auto"'));
+  assert.ok(!html.includes('line-clamp'));
 });
